@@ -257,7 +257,8 @@ A Rendering Profile is a **bundle** with four parts:
 | Lowering rules (PC) | bake terrain into BG layers by priority, build collision grid |
 | Runtime module (GBA) | world↔screen projection, depth sorting, 3D AABB collision |
 
-A scene picks one profile and one hardware video mode; the validator checks the pair
+A scene picks one profile and one hardware video mode (D-014: the Scene panel adapts to
+the profile; only that profile's data is saved and generated); the validator checks the pair
 and explains incompatibilities ("Mode 3 has no tile backgrounds; TilemapRenderer
 needs Mode 0/1/2 — switch to Mode 0 or use BitmapRenderer").
 

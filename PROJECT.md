@@ -31,18 +31,17 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 | Item | Value |
 |---|---|
 | Phase | **Phase 0 — Research and architecture** (nearly done) |
-| Milestone | M1.0 ✅ (toolchain sanity). Next: D-003 decision, then M1.1 |
-| State | **Waiting for Omar to test both editor prototypes** (`prototypes/README.md` checklist), then discuss D-003 |
+| Milestone | M1.0 ✅ (toolchain sanity). D-003 decided (Qt). Next: M1.1 |
+| State | Ready to start M1.1 once Omar confirms |
 | Code written | Throwaway editor prototypes only (`prototypes/`); no engine code yet |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
 ### Decisions
 - Accepted: D-001 devkitARM, D-002 runtime "middle path", D-004 C/C++ family for
   runtime/generated code/scripts, D-005 JSON project format, D-012 `gen_` file-name
-  prefix for generated files, D-013 working name.
-- Open: **D-003 editor UI framework**: Dear ImGui + SDL3 vs Qt 6 Widgets. Both
-  prototypes built and measured; see `docs/EDITOR_FRAMEWORKS.md`. **Do not finalize
-  until Omar has tested both and we have discussed.** D-009 engine license (not urgent).
+  prefix for generated files, D-013 working name, D-014 one rendering profile per scene,
+  **D-003 editor UI = Qt 6 Widgets** (chosen by Omar after testing both prototypes).
+- Open: D-009 engine license (not urgent).
 
 ### About Omar (to tailor explanations)
 Has built devkitPro C demos (Mode 4, DMA, 8.8 fixed-point, mGBA logging) with
@@ -75,9 +74,10 @@ Engine: none yet. Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. Omar: run both prototypes through the checklist in `prototypes/README.md`.
-2. Discuss results; finalize D-003.
-3. M1.1 hand-written "target output" sprite ROM.
+1. M1.1 hand-written "target output" sprite ROM (confirm with Omar first).
+2. Later, when the real editor starts: carry over Omar's prototype feedback
+   (`docs/EDITOR_FRAMEWORKS.md` section 9): movable central panels, tabs on top,
+   colliders drawn in the viewport, asset deletion, save feedback, larger canvas.
 
 ## Known limitations / risks (top items)
 
@@ -124,3 +124,9 @@ M1.0 emulator verified; `proto_core` 13/13 tests passing; prototype measurements
   `prototypes/` (shared core + both editors), installed Qt 6.8.3 via aqtinstall,
   measured both on this laptop, rewrote `docs/EDITOR_FRAMEWORKS.md`. Waiting for
   Omar's hands-on test before deciding D-003.
+- **2026-11-28** — Omar tested both prototypes (all checklist steps work; Ctrl+S
+  saves silently; detailed UX notes in `docs/EDITOR_FRAMEWORKS.md` section 9). His
+  notes favor Qt's built-in widget behavior (docking, spin boxes, double-click
+  rename, scrollbars). Accepted D-014 (one rendering profile per scene). **D-003
+  Accepted: Qt 6 Widgets** (Omar: Qt felt better; game scripts will be written in an
+  external editor). Restored `sample_scene.json` after Ctrl+S overwrote it.

@@ -4,6 +4,13 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-11-28 — D-003 decided: Qt 6 Widgets
+- Omar tested both prototypes by hand (results in `docs/TESTING.md`; feedback in
+  `docs/EDITOR_FRAMEWORKS.md` section 9) and chose Qt. D-003 Accepted.
+- Added D-014: each scene has one rendering profile (2D or isometric); the Scene
+  panel adapts to it; only that profile's data is saved and generated.
+- Clarified checklist step 8 in `prototypes/README.md`.
+
 ### 2026-11-25 — Editor framework prototypes (D-003 still open)
 - Added `prototypes/`: shared UI-independent `proto_core` (model, components,
   undoable commands, PNG import with GBA color preview, deterministic JSON

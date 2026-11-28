@@ -54,7 +54,7 @@ C:\devkitPro\msys2\usr\bin\bash.exe -lc 'cd "/c/path/to/copy" && make'
 | 2026-11-25 | Both prototypes start, load `sample_scene.json`, render it | Screenshots inspected: panels docked, GBA frame, sprites in GBA colors | Automatically smoke-tested (not a full manual test) |
 | 2026-11-25 | Scripted drag, 60 moves/s through the real command path (`--benchmark-drag`) | No errors; ImGui holds 57 fps (VSync) | Automatically smoke-tested |
 | 2026-11-25 | Startup, idle/drag CPU, memory, build times, sizes, lines of code | See `docs/EDITOR_FRAMEWORKS.md` section 2 | Measured on Omar's laptop |
-| — | The 14 prototype features by hand | Pending: Omar's checklist | Implemented, untested |
+| 2026-11-28 | The 20-step checklist, both prototypes, by Omar | All steps work in both, except: step 8 (typing a value into X) not performed, instructions unclear; Ctrl+S saves silently to the file opened at startup (looked broken; overwrote `sample_scene.json`); node-graph edits not undoable (known). Details and UX notes: `docs/EDITOR_FRAMEWORKS.md` section 9 | **Manually tested** |
 
 ## Known limitations
 - No automatic UI tests: prototype UIs are checked by screenshots and by hand.

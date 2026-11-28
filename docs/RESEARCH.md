@@ -22,7 +22,8 @@ Checked 2026-11-24 via GitHub API / raw license files unless noted.
 | libsavgba | SRAM/Flash/EEPROM save library | BSL-1.0 [V] | Candidate save module |
 | libugba (AntonioND) | Universal GBA library (also runs on PC) | has `licenses/` folder, not checked [H] | Study: host-side GBA simulation idea |
 | mGBA 0.10.x | Accurate emulator: Lua scripting, GDB stub, local link-cable multiplayer | MPL-2.0 [V]; features from README [V] | **Emulator** (external process first) |
-| Dear ImGui | Immediate-mode GUI | MIT [V] | Editor UI (proposed D-003) |
+| Dear ImGui | Immediate-mode GUI | MIT [V] | D-003 prototype only (Qt was chosen) |
+| Qt 6.8 LTS (Core, Gui, Widgets) | Desktop UI toolkit | LGPLv3 / commercial [V]; some modules GPL-only | Editor UI (D-003 Accepted) |
 | Avalonia | .NET UI | MIT [V] | Editor alternative |
 | GB Studio (chrismaltby) | Visual engine for original Game Boy | MIT [V]; Electron | **Closest precedent** — study its project format and compiler |
 | pret/pokeemerald etc. | Decompilations | **no license** [V]; contain Nintendo IP | Study algorithms only; never redistribute; ask before cloning (≈200 MB) |

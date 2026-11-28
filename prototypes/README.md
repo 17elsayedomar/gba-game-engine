@@ -61,7 +61,7 @@ or broken: those impressions matter as much as the measured numbers.
 | 5 | Ctrl+Z once | The robot jumps back to where the *whole* drag started (one undo step per drag) |
 | 6 | Ctrl+Y | The drag is redone |
 | 7 | Tick "Snap to 8 px grid" and drag again | A grid appears; the robot moves in 8-pixel steps |
-| 8 | Type a new X in the Inspector, press Enter | Robot moves; Ctrl+Z undoes it |
+| 8 | Type a number into the Inspector's X field, press Enter. ImGui: double-click (or Ctrl+click) the field first to get a text cursor. Qt: click the field, select the number, type | Robot moves; Ctrl+Z undoes it |
 | 9 | Rename: ImGui - edit Name in the Inspector; Qt - double-click the row (or Inspector Name) | Hierarchy and generated source show the new name; Ctrl+Z restores it |
 | 10 | "+ Create", then Delete (button or Del key) | A 16x16 box appears, then disappears; Ctrl+Z brings it back in the same list position |
 | 11 | Import PNG (Assets panel), choose `prototypes\sample_assets\coin.png` | A second coin asset appears with "8x8, 4 GBA colors" |

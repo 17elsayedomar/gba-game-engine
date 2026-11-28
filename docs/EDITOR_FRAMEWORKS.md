@@ -1,8 +1,9 @@
 # Editor UI Framework Comparison: Dear ImGui vs Qt 6 (decision D-003)
 
-**Status: D-003 is NOT decided.** Two working prototypes exist and were measured on
-Omar's laptop. Omar tests both by hand (checklist in `prototypes/README.md`), then we
-discuss. Only after that discussion is D-003 finalized.
+**Status: decided. D-003 Accepted on 2026-11-28: Qt 6 Widgets.** Omar tested both
+prototypes by hand (section 9) and preferred Qt's feel and built-in widget behavior.
+Sections 1–8 below are kept as the record of how the decision was made. Section 8
+was written before his test.
 
 Last updated 2026-11-25. Earlier versions of this file also compared Avalonia (C#)
 and Electron/Tauri (web); Omar narrowed the choice to ImGui and Qt, so those
@@ -257,6 +258,41 @@ hierarchies, full text editing, background-task plumbing, and a more polished lo
 - Editing code *inside* the editor becomes a core requirement.
 - Hierarchies with thousands of nested objects, and the polish that brings, matter
   more than the custom tools.
+
+---
+
+## 9. Omar's hands-on test (2026-11-28)
+
+Everything in the checklist worked in both prototypes (see `docs/TESTING.md`). His
+observations, sorted by **who is responsible**: the framework itself, or simply
+features my prototypes don't have yet (those would be equal work in either).
+
+**Framework differences (these matter for D-003):**
+
+| Observation | ImGui | Qt |
+|---|---|---|
+| Docking | Confusing: fixed drop targets, hard to put panels back; the Scene/Iso/Graph group couldn't be restored (View > Reset Layout exists but isn't discoverable) | Less confusing. Tabs appear at the bottom (one line to move them to the top). The central Scene/Iso/Graph tabs can't be moved, because `QMainWindow` keeps one fixed central widget. Fix: make them docks too, or use Qt Advanced Docking System (LGPL) |
+| Number fields | Drag to change (Omar liked it); typing needs a double-click or Ctrl+click, which isn't obvious | Mouse wheel + up/down arrows + typing, built in (Omar liked it) |
+| Zoom slider | No mouse-wheel support (would need custom code) | Wheel works, but jumps to min/max: one wheel notch = 3 steps on a 1–6 slider (a prototype setting, easy fix) |
+| Panning a zoomed canvas | No scrollbars or hand tool (custom code needed) | Scrollbars come free with `QGraphicsView` (hand tool = 1 line, `setDragMode`) |
+| Rename by double-click in Hierarchy | Not there (custom code, ~15 lines) | Built into `QTreeView` (Omar prefers this) |
+
+Pattern: every item in this table is something **Qt provides out of the box** and
+ImGui needs us to write. None is hard in ImGui, but together they are the "polish"
+work that Qt saves. This counts in Qt's favor and was underweighted in section 8.
+
+**Missing features (same work in either framework):** draw and edit colliders in
+the viewport (resizing one currently changes nothing visible); delete imported
+assets; drop an asset on empty Hierarchy space to create an object; a larger
+canvas with the GBA screen as a frame in the middle, for off-screen objects; a
+visible current-file name, an unsaved-changes marker and a "Saved" message (Ctrl+S
+looked broken because it saved silently); node-graph undo, editable events
+(Pressed/Released) and code generation.
+
+**Design input:** the isometric grid should not be a separate panel next to the 2D
+scene. A scene should be *either* 2D or isometric, chosen by the user, like a GBA
+video mode. This matches the "rendering profile" plan in `docs/ARCHITECTURE.md`
+section 8; recorded as D-014.
 
 **Questions for our discussion after Omar's test:**
 1. Which one *felt* better: dragging, typing in fields, docking panels around?

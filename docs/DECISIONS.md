@@ -47,10 +47,10 @@ supersedes it and explain why.
   Omar prefers shipping games quickly over owning the runtime.
 
 ## D-003 — Editor UI framework
-- **Date:** 2026-11-24 — **Status:** Proposed — narrowed to **A (ImGui) vs C (Qt)** by
-  Omar. Equivalent prototypes built and measured 2026-11-25 (`prototypes/`,
-  `docs/EDITOR_FRAMEWORKS.md`). **Not to be finalized until Omar has tested both
-  prototypes himself and we have discussed the results.**
+- **Date:** 2026-11-24 — **Status:** **Accepted (Omar, 2026-11-28): Qt 6 Widgets.**
+  Narrowed to A (ImGui) vs C (Qt) by Omar; equivalent prototypes built and measured
+  2026-11-25 (`prototypes/`, `docs/EDITOR_FRAMEWORKS.md`); Omar tested both by hand
+  and chose Qt.
 - **Constraint (Omar, any option):** the desktop UI stays separate from the project
   model, code generator, asset pipeline, build system and GBA runtime; no Qt or
   ImGui types in shared libraries.
@@ -65,13 +65,36 @@ supersedes it and explain why.
   | D. Electron/Tauri + TypeScript (GB Studio's path) | Fastest UI development, huge ecosystem, GB Studio precedent | Three languages (TS + C++ + Rust/Node); Electron is memory-heavy; Node/Rust not installed |
   | E. Build the editor inside Godot | Docking, inspector, undo already exist | We'd be fighting Godot's own scene model; heavy coupling |
 
-- **Selected (proposed):** A, with B as the runner-up.
-- **Reasoning:** Omar knows C; one language family maximizes learning transfer; the
-  editor can link the *same* math/collision/projection code as the runtime, so the
-  preview and the GBA agree; lightweight for the laptop. Risk is contained because all
-  logic lives in UI-independent `core/` libraries.
-- **Tradeoffs:** More hand-built widgets; UI polish takes longer.
-- **Revisit if:** inspector/form-heavy UI becomes the bottleneck after M1.3.
+- **Selected:** **C. C++20 + Qt 6 Widgets (6.8 LTS)**, decided by Omar on 2026-11-28
+  after testing both prototypes. (The earlier proposal was A, ImGui.)
+- **Reasoning:**
+  - In hands-on use Qt felt better: docking was easier to understand, and spin boxes,
+    double-click rename, scrollbars and mouse-wheel support come built in. In ImGui
+    each of these is custom code.
+  - Still C++, so the editor can link the same core and runtime math as before.
+  - `QUndoStack`/`QUndoView`, model/view trees, `QProcess` (build + mGBA) and text
+    widgets cover long-term needs.
+  - Omar will write game scripts in his usual editor, so Qt's text editing is a bonus,
+    not a requirement.
+- **Tradeoffs (measured, `docs/EDITOR_FRAMEWORKS.md` section 2):**
+  - More memory: 40 vs 27 MB.
+  - More CPU while dragging: 28–30 % vs 16–20 % of one core.
+  - Bigger download for users: 41 MB vs 3.6 MB (about 23 MB trimmed).
+  - Slower clean build: 76 vs 58 s.
+  - A 2 GB SDK.
+  - About 35 % more UI code, because widgets must be kept in sync with the model.
+- **Consequences:**
+  - Qt is installed with aqtinstall (`C:\Qt\6.8.3\msvc2022_64`).
+  - LGPLv3: link Qt dynamically, ship its license texts, let users replace the Qt DLLs.
+    Avoid GPL-only Qt modules (e.g. Qt Charts).
+  - Custom canvases use `QGraphicsView` without OpenGL (measured slower on this GPU).
+  - Panels must update from the model through change signals, with the source panel
+    refreshing at a limited rate.
+  - Make the central panels dockable (docks or Qt Advanced Docking System) with
+    tabs on top, as Omar asked.
+  - The ImGui prototype stays in `prototypes/` as reference only; no ImGui in `editor/`.
+- **Revisit if:** custom tools (pixel/tile painters, timelines, emulator view) become
+  painful in `QGraphicsView`/`QPainter`, or Qt's licensing or size becomes a problem.
 
 ## D-004 — Programming languages
 - **Date:** 2026-11-24 — **Status:** Accepted for runtime, generated code and scripts
@@ -148,6 +171,30 @@ supersedes it and explain why.
   does not exist yet; it is not "generated" output and belongs to the user.)
 - **Alternatives:** suffix (`scene_main.gen.cpp`) — rejected because it reads like a
   different file type; banner only — too easy to miss.
+
+## D-014 — Each scene chooses one rendering profile (2D or isometric)
+- **Date:** 2026-11-28 — **Status:** Accepted (Omar suggested the direction and
+  delegated the details)
+- **Problem:** The prototypes showed the isometric grid as an extra panel beside the
+  2D scene, so a scene effectively had both. Omar: the user should choose one, like a
+  GBA video mode or Unity's 2D/3D choice.
+- **Selected:**
+  - Every scene has exactly one **rendering profile** (`tiled2d`, later `isometric`,
+    `bitmap`), plus a GBA video mode (ARCHITECTURE section 8).
+  - The **Scene panel** draws and edits the scene according to its profile; there is no
+    separate isometric panel.
+  - Only the chosen profile's data is saved in the scene file and passed to the code
+    generator.
+  - A new project picks a **default** profile (like a Unity project template); each new
+    scene starts with it but can choose another. One game may mix them: for example,
+    a 2D title screen with isometric levels.
+  - Changing the profile of an existing scene is an explicit, undoable conversion with
+    a warning about data that can't be carried over (not automatic).
+- **Alternatives:** profile per project (simpler, but forbids a 2D menu in an isometric
+  game); separate panels per profile (what the prototype did; confusing, and
+  unclear which one gets exported).
+- **Revisit if:** one scene genuinely needs two projections at once (for example, a 2D
+  HUD over an isometric world; that is better modeled as a UI layer than a second profile).
 
 ## D-013 — Working name
 - **Date:** 2026-11-24 — **Status:** Accepted (temporary)
