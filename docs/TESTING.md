@@ -161,6 +161,7 @@ the scene's backdrop.
 | 2026-11-30 | **M1.3** acceptance 7 in the editor: `scripts/broken.cpp` with a missing `;`, F5 | Console shows in red `scripts/broken.cpp:3:13: error: expected ';' before '}' token` and "Play stopped: make failed (exit code 2, 1 compiler error)" | **Manually tested** (by the assistant) |
 | 2026-11-30 | **M1.3** acceptance 8, Play-to-mGBA time (from pressing F5 to mGBA started, logged by the editor) | First build of the project 1.91 s; warm (one changed generated file) 1.30 s, of which make 1.28 s. Target < 10 s met | **Measured on Omar's laptop** (one run each) |
 | 2026-11-30 | Git: `core/build/` was missing from commit `2d0e64e` (`.gitignore` rule `build/` matched it) | Fixed with `!/core/**/build/`; checked by building and testing a fresh clone (see next row) | Observed via shell |
+| 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations
 - No automatic UI tests: prototype UIs and the M1.3 editor are checked by screenshots and
