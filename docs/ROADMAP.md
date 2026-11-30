@@ -30,7 +30,8 @@ first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
 - **Why first:** we design the generator's output before writing the generator.
 - **Result:** `samples/hello_sprite` (1,348-byte ROM). Picture checked by screenshot;
   OAM read automatically through mGBA's GDB server (`tests/check_oam.py`), earlier
-  than planned. Omar's own sprite-viewer check and a real-GBA run are still to do.
+  than planned. Omar confirmed in the sprite viewer (2026-11-30). **Real GBA (EZ-Flash
+  IV): white screen**, being diagnosed; must be fixed before M1.2.
 
 ### M1.2 — Headless pipeline (CLI)  ⬜
 `core/model`, `core/assets` (PNG → 4bpp tiles + palette), `core/codegen`, `core/build`, `cli/`.
@@ -78,6 +79,11 @@ pixel editor, palette editor, animation, tilesets, tilemaps, asset optimization.
 Prefabs (nested, variants, overrides), custom components, data assets, state machines, events.
 
 ## Phase 5 — Isometric engine ⬜ (architectural priority; informed by S1)
+Requested by Omar (2026-11-30), details in `docs/ARCHITECTURE.md` section 9:
+- Per-scene/project tile size for iso tiles (and for `tiled2d` metatiles), in whole 8-pixel hardware tiles.
+- Import iso tile graphics, or draw them in the pixel editor (Phase 3) with an iso grid overlay.
+- Adjustable axonometric projection (isometric, dimetric, ...) with a slider that snaps
+  to whole-pixel steps, plus presets (2:1 "pixel-art isometric" default).
 
 ## Phase 6 — Multiplayer ⬜ (informed by S2)
 
@@ -89,5 +95,8 @@ Visual scripting, debugger integration, profiler, importers, more backends.
 
 ## Deferred
 - Wireless Adapter, single-cartridge MultiBoot (after Phase 6).
-- Embedded emulator inside the editor (after external-mGBA workflow is solid).
+- Embedded emulator inside the editor (after external-mGBA workflow is solid). Omar
+  asked for this (2026-11-30): an mGBA panel docked in the editor that Play builds into.
+  Likely route: link libmgba (MPL-2.0; license review first) and draw its frames in a Qt
+  widget; this also lets the editor show live OAM/VRAM. M1.3's Play launches external mGBA.
 - Two-way sync of hand-edited generated code (not promised).

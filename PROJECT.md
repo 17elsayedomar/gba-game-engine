@@ -32,7 +32,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 |---|---|
 | Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
 | Milestone | M1.1 ✅ (hand-written target output, emulator verified). Next: M1.2 (headless CLI pipeline) |
-| State | M1.1 waiting for Omar's review (sprite-viewer check, real GBA) before M1.2 starts |
+| State | M1.1 confirmed by Omar in mGBA; **white screen on real GBA (EZ-Flash IV) being diagnosed** before M1.2 |
 | Code written | First runtime (`runtime/`: `core`, `sprites`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -101,6 +101,8 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
 
 ## Known bugs
 
+- **hello_sprite shows a white screen on a real GBA (EZ-Flash IV)**, though it works in
+  mGBA. Being diagnosed with test ROMs (`build/hwtest/sd/`, not in Git).
 - Prototypes: node-graph edits are not undoable (both, by design for now).
 
 ## Testing status
@@ -151,3 +153,9 @@ M1.0 and M1.1 emulator verified (M1.1 OAM check automated); `proto_core` 13/13 t
   `tests/check_oam.py`). Built (3.3 s, 1,348-byte ROM, no warnings); robot visible in
   mGBA; OAM read through mGBA's GDB server matches (Y=60, X=100). Added LEARNING §2c.
   Not yet done: Omar's sprite-viewer check, real-GBA run.
+- **2026-11-30** — Omar: `check_oam.py` passes on his side; mGBA sprite viewer shows
+  the expected values; **real GBA (EZ-Flash IV) shows a white screen**. Headers checked
+  (valid); built four test ROMs (original, devkitPro template, padded to 64 KB, with a
+  game code) to separate cart/loader causes from code causes. Recorded Omar's ideas:
+  adjustable iso projection + tile size (ROADMAP Phase 5, ARCHITECTURE section 9),
+  embedded mGBA panel (ROADMAP Deferred).

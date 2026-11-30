@@ -70,6 +70,8 @@ instead of test-connecting. Screenshot comparison is not automated yet.
 | 2026-11-29 | **M1.1** `samples/hello_sprite` build (devkitARM GCC, `-Wall -Wextra`) | Clean build exit 0 in 3.3 s, no warnings; ROM 1,348 bytes; map: tiles/palette in ROM (`0x08000490`), shadow OAM 1 KB in IWRAM (`0x03000020`) | Observed via shell |
 | 2026-11-29 | **M1.1** picture in mGBA 0.10.3 | Sky-blue screen, one robot with correct colors; top-left corner at about (100, 60) measured from the window; nothing at (0, 0) | **Emulator verified** (screenshot inspected by the assistant) |
 | 2026-11-29 | **M1.1** OAM/DISPCNT read via mGBA GDB server (`tests/check_oam.py`) | attr0 `0x003C` (Y=60), attr1 `0x4064` (X=100, 16×16), attr2 `0x0400`, sprite 1 hidden `0x0200`, DISPCNT `0x1040`: all match | **Emulator verified** (automated) |
+| 2026-11-30 | **M1.1** by Omar: `check_oam.py` on his side, mGBA sprite viewer | Test prints PASS; viewer: sprite 0 at 100, 60, 16×16, tile 0, palette 0, priority 1, enabled; other entries tiny/disabled | **Manually tested**, **Emulator verified** |
+| 2026-11-30 | **M1.1** on a real GBA (EZ-Flash IV) | **Fails: white screen** (display stays in forced blank). ROM header valid (logo, complement checked). Diagnosis in progress: test ROMs in `build/hwtest/sd/` | Real hardware: failed |
 
 ## Known limitations
 - No automatic UI tests: prototype UIs are checked by screenshots and by hand.
@@ -81,6 +83,6 @@ instead of test-connecting. Screenshot comparison is not automated yet.
   visible mGBA window.
 - `tools/png_to_gba_reference.py` has only been checked with `robot.png` (through the
   ROM); it has no tests of its own. The real converter (M1.2) gets byte-exact tests.
-- Not yet checked: mGBA's sprite viewer by Omar, and hello_sprite on real hardware.
-- Real hardware: Omar has a GBA and a flash cartridge (model not yet recorded).
+- hello_sprite shows a white screen on real hardware (see results); unresolved.
+- Real hardware: Omar has a GBA and an EZ-Flash IV.
   Procedure: `samples/hello_sprite/README.md`.

@@ -275,6 +275,15 @@ with isometric and bitmap profiles in mind but they are not built yet.
   behind B's), not plain screen-Y; sprite-vs-terrain occlusion uses BG priority
   layers and, where needed, generated occluder sprites/window masks. *Hypothesis —
   to be validated by an early prototype spike (ROADMAP S1) with measurements.*
+  - *Projection settings (proposed, Omar 2026-11-30).* The projection is data in the
+    scene, not a hard-coded "isometric": three **screen-pixel step vectors**, one per
+    world axis (e.g. +x = (16, 8), +y = (−16, 8), +z = (0, −8) for 2:1 pixel-art
+    isometric; (16, 4) gives a flatter dimetric look). The editor offers a slider
+    ("analog" feel) plus presets, but the values snap to **whole pixels**: GBA graphics
+    are pixel art on an 8×8 tile grid, and fractional steps would make tile edges
+    jagged and objects shimmer as they move. Integer steps also keep the runtime's
+    world→screen math exact and deterministic. Tile/metatile size is a multiple of 8
+    pixels; the pixel editor draws the matching diamond grid.
 - **Software 3D.** A separate runtime module (Mode 4/5 framebuffer or tile-based
   framebuffer), ARM code in IWRAM for inner loops, fixed-point math shared with core.
 - **Physics.** Separate optional modules (`aabb2d`, `iso25d`), fixed-point, fixed
