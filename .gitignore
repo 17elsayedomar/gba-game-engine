@@ -21,7 +21,7 @@ out/
 /prototypes/third_party/SDL3/
 
 # --- Per-project caches created by the editor/CLI ---
-.gbs/
+.gbe/
 # Dear ImGui saves the panel layout here, in whatever folder the editor runs from
 imgui.ini
 

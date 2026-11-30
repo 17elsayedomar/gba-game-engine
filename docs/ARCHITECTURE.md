@@ -23,7 +23,7 @@ flowchart LR
     GEN["Deterministic code generator<br/>(templates + comments)"]
     BUILD["Build driver<br/>(make + devkitARM)"]
     EMU["Emulator bridge<br/>(launch mGBA, later GDB/Lua)"]
-    CLI["CLI: gbstudio build/export"]
+    CLI["CLI: gbe build/export"]
   end
   subgraph OUT["Exported project folder"]
     SRC["generated/*.cpp/.hpp<br/>scripts/*.cpp (user)<br/>Makefile"]
@@ -74,7 +74,7 @@ a project, the editor can too — and CI can test everything headlessly.
 - Everything "editor-only" (names, hierarchy for organization, prefab inheritance,
   editor gizmos, original PNGs) is **resolved at build time** in the lowering step.
 - The runtime can be used without the editor: it is a normal C++ library with headers
-  in `runtime/include/gbs/`. A hand-written game can use it directly.
+  in `runtime/include/gbe/`. A hand-written game can use it directly.
 
 ## 4. Project and scene data model *(proposed, D-005)*
 
@@ -82,7 +82,7 @@ a project, the editor can too — and CI can test everything headlessly.
 
 ```
 MyGame/
-  MyGame.gbsproj          project settings (JSON)
+  MyGame.gbeproj          project settings (JSON)
   assets/                 ORIGINAL assets (PNG, WAV, ...) + .meta sidecar per asset
   scenes/Main.scene       scene (JSON)
   prefabs/*.prefab        prefabs (JSON)
@@ -90,7 +90,7 @@ MyGame/
   scripts/                USER-OWNED C++ — the generator never overwrites these
   generated/              ALWAYS regenerated, files named gen_* — do not edit by hand
   build/                  compiler output (ignored by Git)
-  .gbs/                   editor cache, autosave, recovery (ignored by Git)
+  .gbe/                   editor cache, autosave, recovery (ignored by Git)
   Makefile                scaffolding: created once if missing, then user-owned
 ```
 
@@ -114,7 +114,7 @@ MyGame/
 
 ```json
 {
-  "format": "gbs.scene",
+  "format": "gbe.scene",
   "formatVersion": 1,
   "id": "scn_1a2b3c4d5e6f7081",
   "name": "Main",
@@ -172,13 +172,13 @@ C++ parser, not an LLM) can read:
 ```cpp
 // scripts/player_controller.hpp  (user-owned)
 struct PlayerController {
-    GBS_PROPERTY(gbs::fixed, move_speed, "1.5", "Pixels moved per frame")
-    GBS_PROPERTY(gbs::SpriteRef, hurt_sprite, {}, "Shown when damaged")
-    void update(gbs::Entity self);
+    GBE_PROPERTY(gbe::fixed, move_speed, "1.5", "Pixels moved per frame")
+    GBE_PROPERTY(gbe::SpriteRef, hurt_sprite, {}, "Shown when damaged")
+    void update(gbe::Entity self);
 };
 ```
 
-The scanner only accepts `GBS_PROPERTY(...)` lines with a strict grammar and reports
+The scanner only accepts `GBE_PROPERTY(...)` lines with a strict grammar and reports
 clear errors otherwise. Alternative (sidecar `.script.json`) and heavyweight option
 (libclang) are recorded in `DECISIONS.md`.
 
@@ -189,8 +189,8 @@ clear errors otherwise. Alternative (sidecar `.script.json`) and heavyweight opt
   sized by the generator from scene contents and declared spawn capacities.
 - **Systems** = plain functions called in a fixed order each frame
   (`input → scripts → physics → animation → camera → sprites → commit at VBlank`).
-- **Only used modules are compiled.** The generator emits `gbs_config.hpp` with
-  `#define GBS_MODULE_SPRITES 1` etc.; unused modules are never built, and
+- **Only used modules are compiled.** The generator emits `gbe_config.hpp` with
+  `#define GBE_MODULE_SPRITES 1` etc.; unused modules are never built, and
   `-ffunction-sections -Wl,--gc-sections` removes anything unreferenced.
 - **Scripts** are dispatched through generated tables/switches, not RTTI.
 
@@ -240,7 +240,7 @@ flowchart LR
 PNG → decode (lodepng/stb, permissive) → palette extraction or quantization → tile
 slicing (8×8) → 4bpp/8bpp packing → deduplication (incl. flipped tiles for BGs) →
 optional compression (BIOS LZ77) → binary blobs + C++ declarations + a **report**
-(colors used, tiles, bytes, warnings). Results are cached in `.gbs/` keyed by
+(colors used, tiles, bytes, warnings). Results are cached in `.gbe/` keyed by
 content hash + import settings + converter version.
 
 We write our own converter rather than linking grit (GPL-2.0, see `RESEARCH.md`).
@@ -295,10 +295,10 @@ gba-game-engine/
   docs/                      documentation (this file, decisions, ...)
   core/                      UI-independent C++ libraries
     model/ meta/ assets/ codegen/ build/ emu/
-  cli/                       gbstudio command-line tool
+  cli/                       gbe command-line tool
   editor/                    desktop app (UI only)
   runtime/                   GBA runtime (C++ subset)
-    include/gbs/             public headers
+    include/gbe/             public headers
     src/                     implementation, one folder per module
   profiles/                  rendering profile descriptors + plugins
   templates/                 code-generation templates

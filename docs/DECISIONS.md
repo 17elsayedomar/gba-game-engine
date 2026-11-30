@@ -198,6 +198,10 @@ supersedes it and explain why.
 
 ## D-013 — Working name
 - **Date:** 2026-11-24 — **Status:** Accepted (temporary)
-- **Selected:** "GBA Game Engine" until a final name is chosen. Code identifiers
-  (namespace, macro prefix) will be picked at M1.1 and kept short so a later rename is a
-  simple search-and-replace.
+- **Selected:** "GBA Game Engine" until a final name is chosen. Code identifiers are
+  kept short so a later rename is a simple search-and-replace.
+  **Picked at M1.1 (2026-11-28):**
+  - C++ namespace `gbe`, macro prefix `GBE_`.
+  - Runtime headers in `runtime/include/gbe/`.
+  - CLI `gbe`, project file `*.gbeproj`, editor cache `.gbe/`.
+  - Generated code uses namespace `gen` (its files already start with `gen_`, D-012).

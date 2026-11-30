@@ -4,6 +4,19 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-11-29 — M1.1: first runtime and hand-written "Hello Sprite"
+- Added the first engine runtime: `runtime/include/gbe/` (`types`, `hw`, `core`,
+  `sprites`) and `runtime/src/core`, `runtime/src/sprites`. Shadow OAM with all
+  128 sprites hidden at startup; busy-wait VBlank (documented limitation).
+- Added `samples/hello_sprite`: the exact `generated/gen_*` files the M1.2 generator
+  must produce, its input `scenes/Main.scene`, scaffolding `main.cpp` and `Makefile`,
+  and an automated emulator test (`tests/check_oam.py` + `check_oam.gdb`) that reads
+  OAM through mGBA's GDB server.
+- Added `tools/png_to_gba_reference.py` (PNG → 4bpp tiles + BGR555 palette arrays).
+- Renamed identifier prefix `gbs` → `gbe` (namespace, macros, header folder, CLI,
+  project file extension); recorded in D-013.
+- Added LEARNING §2c (shadow OAM, VBlank, OAM attributes, 4bpp layout, exercises).
+
 ### 2026-11-28 — D-003 decided: Qt 6 Widgets
 - Omar tested both prototypes by hand (results in `docs/TESTING.md`; feedback in
   `docs/EDITOR_FRAMEWORKS.md` section 9) and chose Qt. D-003 Accepted.

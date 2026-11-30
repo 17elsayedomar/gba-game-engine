@@ -22,17 +22,20 @@ Build the devkitPro GBA template and run it in mGBA.
 - **Accept:** `make` in a copy of the template exits 0; the `.gba` opens in mGBA; result recorded.
 - **Result:** exit 0 in 5.3 s, 55,600-byte ROM, "Hello World!" in mGBA 0.10.3 (`docs/TESTING.md`).
 
-### M1.1 — Hand-written "target output"  ⬜
+### M1.1 — Hand-written "target output"  ✅ (2026-11-29, emulator verified; awaiting Omar's review)
 Write by hand the exact C++ we *want* the generator to produce for one sprite, using a
 first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
 - **Accept:** sprite visible in mGBA at (100, 60); OAM entry 0 holds Y=60, X=100
   (checked in mGBA's OAM viewer, then automatically once M1.2 tests exist).
 - **Why first:** we design the generator's output before writing the generator.
+- **Result:** `samples/hello_sprite` (1,348-byte ROM). Picture checked by screenshot;
+  OAM read automatically through mGBA's GDB server (`tests/check_oam.py`), earlier
+  than planned. Omar's own sprite-viewer check and a real-GBA run are still to do.
 
 ### M1.2 — Headless pipeline (CLI)  ⬜
 `core/model`, `core/assets` (PNG → 4bpp tiles + palette), `core/codegen`, `core/build`, `cli/`.
 - **Accept:**
-  1. `gbstudio new MyGame` creates the documented folder layout.
+  1. `gbe new MyGame` creates the documented folder layout.
   2. Importing a ≤15-color + transparent PNG creates an asset and a `.meta` sidecar.
   3. Load → save of a scene is byte-identical (round-trip test).
   4. Generating twice produces byte-identical `generated/` trees (SHA-256 equal), also from a different folder path.
@@ -64,7 +67,7 @@ Window with Scene viewport, Hierarchy, Inspector, Asset list, Console; Play butt
   with gba-link-connection; verify identical state hashes on both after 10,000 frames.
 
 ## Phase 2 — Basic gameplay ⬜
-User scripts + `GBS_PROPERTY` scanner, input, movement, Inspector-exposed properties,
+User scripts + `GBE_PROPERTY` scanner, input, movement, Inspector-exposed properties,
 basic camera, AABB collision, sample scripts, independent source export.
 
 ## Phase 3 — Graphics and level tools ⬜

@@ -123,7 +123,73 @@ Kyle Halladay's tutorial mentions "weird artifacts in the top-left corner" when 
 tile slot 0. The cause: OAM starts out as all zeros, and an all-zero OAM entry is a
 *visible* 8×8 sprite at (0, 0) that uses tile 0. All 127 unused sprites stack there.
 The fix is to **hide every sprite at startup** (set attribute 0 bit 9, the "disable"
-bit), then show only the ones you use. Our runtime will do this in its startup code.
+bit), then show only the ones you use. Our runtime does this in `gbe::sprites::init()`
+(`runtime/src/sprites/sprites.cpp`).
+
+---
+
+## 2c. Your first sprite, step by step (M1.1, `samples/hello_sprite`)
+
+**Problem.** Showing one picture on the GBA needs four things to agree: the tiles,
+the palette, the sprite table (OAM) and the display settings. Miss one and you see
+nothing, white, or wrong colors.
+
+**The recipe** (this is what `gen_scene_main.cpp` does, in this order):
+1. **Screen still blank.** After the boot logo the GBA shows white ("forced blank").
+   While it is blank, video memory can be written at any time.
+2. **Copy the tiles** to sprite VRAM (`0x06010000`) → `sprites::load_tiles`.
+3. **Copy the palette** to a sprite palette bank (`0x05000200 + bank × 32`) →
+   `sprites::load_palette`. Tiles and palette must come from the *same* conversion.
+4. **Fill the sprite's OAM entry**: position, size, first tile, palette bank →
+   `sprites::set` + `sprites::commit`.
+5. **Switch the display on**: mode 0, sprite layer on, 1D tile layout →
+   `configure_video`. This also ends the white screen.
+
+**Shadow OAM — why the game doesn't write OAM directly.** The display reads OAM
+while it draws each line. Changing it mid-picture can show a sprite half at the old
+place, half at the new. **Analogy:** a stage manager writes changes on a notepad
+during the scene and swaps the actors' marks only while the curtain is closed. The
+notepad is the *shadow OAM* (1 KB in fast RAM); the closed curtain is **VBlank**,
+the short pause after each frame (lines 160–227 of `VCOUNT`). `main.cpp` does
+`wait_for_vblank()` then `gen::vblank()` (which calls `commit()`) every frame.
+
+**One OAM entry = three 16-bit numbers.** Our robot's entry, as the automatic test
+reads it from the emulator:
+
+| Attribute | Value | Bits that matter |
+|---|---|---|
+| attr0 | `0x003C` | bits 0–7 = Y = 60; bits 14–15 = shape 0 (square); bit 9 = 0 (visible) |
+| attr1 | `0x4064` | bits 0–8 = X = 100 (`0x64`); bits 14–15 = size 1 → `0x4000` |
+| attr2 | `0x0400` | bits 0–9 = tile 0; bits 10–11 = priority 1 → `0x0400`; bits 12–15 = bank 0 |
+
+A hidden entry is `attr0 = 0x0200` (bit 9 set).
+
+**How a tile row is stored (4bpp).** One row of 8 pixels = 8 palette numbers of 4
+bits = one 32-bit word. The **leftmost pixel is the lowest 4 bits**, so in hex the
+row reads *backwards*. The robot's top-left tile, row 0, is `0x10000000`: only the
+last digit is non-zero → only the **rightmost** pixel (pixel 7) has color 1 (red,
+the antenna). The tile to its right starts with `0x00000001`: its **leftmost** pixel
+is red. Together they make the 2-pixel antenna in the middle of the 16-pixel sprite.
+
+**1D tile layout.** A 16×16 sprite is 2×2 tiles. In 1D mode the hardware expects
+them one after another in reading order: top-left (0), top-right (1), bottom-left
+(2), bottom-right (3). The converter (`tools/png_to_gba_reference.py`) writes them
+in that order.
+
+**Colors.** The GBA has 5 bits per channel, so a PNG color (0–255) is divided by 8:
+red 220 → 27. `rgb15(r, g, b)` packs them as `0bbbbbgggggrrrrr`.
+
+**Exercises.**
+1. In `gen_scene_main.cpp`, change `.x = 100` to `.x = 200`, rebuild, and predict
+   attr1 before checking it in mGBA's sprite viewer.
+2. Change `.palette_bank = 0` to `1` (without loading a palette into bank 1). What
+   do you see, and why? (Hint: §2b.)
+3. Comment out the `sprites::init()` call in `gen_game.cpp`. What appears in the
+   top-left corner? Count how many sprites are stacked there.
+Undo your changes afterwards (or `git checkout samples/hello_sprite`).
+
+**Terms.** *Forced blank*, *VBlank*, *shadow OAM*, *OAM attribute*, *1D mapping*,
+*BGR555*, *nibble* (4 bits).
 
 ---
 

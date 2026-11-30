@@ -40,10 +40,22 @@ powershell -ExecutionPolicy Bypass -File prototypes\tools\measure.ps1
 
 # M1.0: build the devkitPro GBA template (copy it somewhere first)
 C:\devkitPro\msys2\usr\bin\bash.exe -lc 'cd "/c/path/to/copy" && make'
+
+# M1.1: build the hello_sprite sample, then read its OAM from a running mGBA
+C:\devkitPro\msys2\usr\bin\bash.exe -lc 'cd "/c/Users/13135/Documents/gba-game-engine/samples/hello_sprite" && make'
+python samples\hello_sprite\tests\check_oam.py
 ```
+
+### Emulator test method (chosen at M1.1)
+mGBA 0.10.3 has no command-line scripting, but `mGBA.exe -g` starts a GDB server on
+port 2345 (`mgba-sdl.exe` ignores `-g`). devkitARM's `arm-none-eabi-gdb` connects,
+stops at a function (here the first `gbe::wait_for_vblank`), and prints memory.
+mGBA accepts only one GDB connection, so the test waits for the port with `netstat`
+instead of test-connecting. Screenshot comparison is not automated yet.
 
 ## Manual test procedures
 - **Editor prototypes (D-003):** checklist in `prototypes/README.md`, done in both prototypes.
+- **hello_sprite (M1.1), mGBA sprite viewer and real GBA:** `samples/hello_sprite/README.md`.
 
 ## Recent results
 | Date | What | Result | Label |
@@ -55,12 +67,20 @@ C:\devkitPro\msys2\usr\bin\bash.exe -lc 'cd "/c/path/to/copy" && make'
 | 2026-11-25 | Scripted drag, 60 moves/s through the real command path (`--benchmark-drag`) | No errors; ImGui holds 57 fps (VSync) | Automatically smoke-tested |
 | 2026-11-25 | Startup, idle/drag CPU, memory, build times, sizes, lines of code | See `docs/EDITOR_FRAMEWORKS.md` section 2 | Measured on Omar's laptop |
 | 2026-11-28 | The 20-step checklist, both prototypes, by Omar | All steps work in both, except: step 8 (typing a value into X) not performed, instructions unclear; Ctrl+S saves silently to the file opened at startup (looked broken; overwrote `sample_scene.json`); node-graph edits not undoable (known). Details and UX notes: `docs/EDITOR_FRAMEWORKS.md` section 9 | **Manually tested** |
+| 2026-11-29 | **M1.1** `samples/hello_sprite` build (devkitARM GCC, `-Wall -Wextra`) | Clean build exit 0 in 3.3 s, no warnings; ROM 1,348 bytes; map: tiles/palette in ROM (`0x08000490`), shadow OAM 1 KB in IWRAM (`0x03000020`) | Observed via shell |
+| 2026-11-29 | **M1.1** picture in mGBA 0.10.3 | Sky-blue screen, one robot with correct colors; top-left corner at about (100, 60) measured from the window; nothing at (0, 0) | **Emulator verified** (screenshot inspected by the assistant) |
+| 2026-11-29 | **M1.1** OAM/DISPCNT read via mGBA GDB server (`tests/check_oam.py`) | attr0 `0x003C` (Y=60), attr1 `0x4064` (X=100, 16×16), attr2 `0x0400`, sprite 1 hidden `0x0200`, DISPCNT `0x1040`: all match | **Emulator verified** (automated) |
 
 ## Known limitations
 - No automatic UI tests: prototype UIs are checked by screenshots and by hand.
 - Measurements come from one machine and one run per configuration (startup: median of 5).
   The drag CPU numbers varied by about ±3 percentage points between runs.
 - Avast scans every newly built `.exe` on its first launch, so first-run timings are discarded.
-- mGBA automation method not yet chosen.
+- Emulator tests read memory at one moment through GDB; frame-count control and
+  screenshot comparison (M1.2 acceptance 8) are not automated yet. The test opens a
+  visible mGBA window.
+- `tools/png_to_gba_reference.py` has only been checked with `robot.png` (through the
+  ROM); it has no tests of its own. The real converter (M1.2) gets byte-exact tests.
+- Not yet checked: mGBA's sprite viewer by Omar, and hello_sprite on real hardware.
 - Real hardware: Omar has a GBA and a flash cartridge (model not yet recorded).
-  Hardware test procedure to be written at M1.1.
+  Procedure: `samples/hello_sprite/README.md`.

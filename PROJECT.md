@@ -30,10 +30,10 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 
 | Item | Value |
 |---|---|
-| Phase | **Phase 0 — Research and architecture** (nearly done) |
-| Milestone | M1.0 ✅ (toolchain sanity). D-003 decided (Qt). Next: M1.1 |
-| State | Ready to start M1.1 once Omar confirms |
-| Code written | Throwaway editor prototypes only (`prototypes/`); no engine code yet |
+| Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
+| Milestone | M1.1 ✅ (hand-written target output, emulator verified). Next: M1.2 (headless CLI pipeline) |
+| State | M1.1 waiting for Omar's review (sprite-viewer check, real GBA) before M1.2 starts |
+| Code written | First runtime (`runtime/`: `core`, `sprites`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
 ### Decisions
@@ -57,7 +57,7 @@ examples are for learning; released samples will use generic original assets.
 | devkitPro / devkitARM | Installed at `C:\devkitPro` (GCC 16.1.0, make, gbafix, grit). Build via `C:\devkitPro\msys2\usr\bin\bash.exe -lc '...'` |
 | Qt | 6.8.3 MSVC 2022 at `C:\Qt\6.8.3\msvc2022_64` (qtbase only, 1.96 GB, via aqtinstall). Used only by `prototypes/qt_editor` |
 | Avast antivirus | Scans each new `.exe` on first launch (slows first run); intercepts HTTPS (Python downloads need a CA bundle that includes the Avast root) |
-| mGBA | 0.10.3 at `C:\Program Files\mGBA` (not on PATH). Upstream latest 0.10.5. |
+| mGBA | 0.10.3 at `C:\Program Files\mGBA` (not on PATH). Upstream latest 0.10.5. `mGBA.exe -g` starts a GDB server (port 2345); `mgba-sdl.exe` ignores `-g`. |
 | Arm GNU Toolchain 15.2 (standalone) | On PATH. Not devkitARM; must not be picked up by our builds. |
 | Git 2.46, CMake 4.3, Python 3.14 | Installed. `gh` (GitHub CLI) not installed. **PATH issue:** the devkitPro installer put `c:\devkitPro\msys2\usr\bin` at the *front* of the system PATH, so plain `git` runs devkitPro's MSYS2 Git 2.49, which can't push here (no `schannel` support). Until fixed, push with `& "C:\Program Files\Git\cmd\git.exe" push`. |
 | MSVC (VS 2022 Build Tools) | Installed (C++ x86/x64 tools). |
@@ -67,15 +67,29 @@ examples are for learning; released samples will use generic original assets.
 
 ## Implemented features
 
-Engine: none yet. Prototypes (throwaway, for D-003), in `prototypes/`:
+Engine runtime (`runtime/`, namespace `gbe`):
+- `core`: `rgb15`, backdrop color, `configure_video` (mode, sprites, 1D mapping, ends
+  forced blank), busy-wait `wait_for_vblank` (IRQ-based wait comes later).
+- `sprites`: shadow OAM (128 entries, all hidden at `init`), `set`/`hide`/`commit`,
+  `load_tiles`, `load_palette`.
+- Used by `samples/hello_sprite` (M1.1 target output for the generator).
+  **Emulator verified** (picture + automated OAM read).
+
+Tools: `tools/png_to_gba_reference.py` (PNG → 4bpp tile/palette C++ arrays; reference
+for the real converter, checked only with `robot.png`).
+
+Prototypes (throwaway, for D-003), in `prototypes/`:
 - `proto_core`: model, components, undoable commands, PNG import with GBA color
   preview, JSON save/load, `gen_` source preview, iso/node geometry. **Automatically tested** (13 cases).
 - `imgui_editor` and `qt_editor`: the same 14 features. Smoke-tested automatically;
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. M1.1 hand-written "target output" sprite ROM (confirm with Omar first).
-2. Later, when the real editor starts: carry over Omar's prototype feedback
+1. Omar reviews M1.1: runs `samples/hello_sprite` in mGBA's sprite viewer and on the
+   real GBA (steps in `samples/hello_sprite/README.md`), reads LEARNING §2c.
+2. M1.2 headless pipeline: generator must reproduce `samples/hello_sprite/generated/`
+   from `scenes/Main.scene` (confirm with Omar first).
+3. Later, when the real editor starts: carry over Omar's prototype feedback
    (`docs/EDITOR_FRAMEWORKS.md` section 9): movable central panels, tabs on top,
    colliders drawn in the viewport, asset deletion, save feedback, larger canvas.
 
@@ -91,7 +105,7 @@ Engine: none yet. Prototypes (throwaway, for D-003), in `prototypes/`:
 
 ## Testing status
 
-M1.0 emulator verified; `proto_core` 13/13 tests passing; prototype measurements in
+M1.0 and M1.1 emulator verified (M1.1 OAM check automated); `proto_core` 13/13 tests passing; prototype measurements in
 `docs/EDITOR_FRAMEWORKS.md`. Details and labels: `docs/TESTING.md`.
 
 ## Documentation map
@@ -130,3 +144,10 @@ M1.0 emulator verified; `proto_core` 13/13 tests passing; prototype measurements
   rename, scrollbars). Accepted D-014 (one rendering profile per scene). **D-003
   Accepted: Qt 6 Widgets** (Omar: Qt felt better; game scripts will be written in an
   external editor). Restored `sample_scene.json` after Ctrl+S overwrote it.
+- **2026-11-29** — M1.1. Renamed identifier prefix `gbs` → `gbe` in docs (recorded in
+  D-013). Wrote the first runtime (`runtime/include/gbe/{types,hw,core,sprites}.hpp`,
+  `runtime/src/{core,sprites}`), `tools/png_to_gba_reference.py`, and
+  `samples/hello_sprite` (hand-written `generated/gen_*` files, scene JSON, Makefile,
+  `tests/check_oam.py`). Built (3.3 s, 1,348-byte ROM, no warnings); robot visible in
+  mGBA; OAM read through mGBA's GDB server matches (Y=60, X=100). Added LEARNING §2c.
+  Not yet done: Omar's sprite-viewer check, real-GBA run.
