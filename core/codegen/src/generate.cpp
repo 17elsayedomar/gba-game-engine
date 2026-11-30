@@ -12,7 +12,11 @@ namespace gbe::codegen {
 std::optional<GenerateResult> generateProject(const fs::path& projectRoot, Diagnostics& diags) {
     auto project = model::loadProject(projectRoot, diags);
     if (!project) return std::nullopt;
-    auto ir = lowerProject(*project, diags);
+    return generateProject(*project, diags);
+}
+
+std::optional<GenerateResult> generateProject(const model::Project& project, Diagnostics& diags) {
+    auto ir = lowerProject(project, diags);
     if (!ir) return std::nullopt;
 
     std::vector<GeneratedFile> files;
@@ -23,7 +27,7 @@ std::optional<GenerateResult> generateProject(const fs::path& projectRoot, Diagn
         return std::nullopt;
     }
 
-    const fs::path folder = project->root / "generated";
+    const fs::path folder = project.root / "generated";
     std::error_code ec;
     if (fs::exists(folder, ec) && !fs::is_directory(folder, ec)) {
         diags.error("generated", "exists but is not a folder");

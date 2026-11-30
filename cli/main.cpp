@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "gbe/build/locations.hpp"
 #include "gbe/build/make_runner.hpp"
 #include "gbe/codegen/generate.hpp"
 #include "gbe/codegen/project_ops.hpp"
@@ -80,40 +81,6 @@ std::optional<int> parseInt(const std::string& text, const std::string& what) {
     return std::nullopt;
 }
 
-std::string getEnv(const char* name) {
-#ifdef _MSC_VER
-    char* value = nullptr;
-    size_t length = 0;
-    std::string result;
-    if (_dupenv_s(&value, &length, name) == 0 && value) {
-        result = value;
-        std::free(value);
-    }
-    return result;
-#else
-    const char* value = std::getenv(name);
-    return value ? value : "";
-#endif
-}
-
-// The engine's runtime/ folder: $GBE_HOME/runtime, else the first parent folder
-// of gbe.exe that contains runtime/, else the source tree it was built from.
-fs::path findEngineRuntime(const char* argv0) {
-    auto isRuntime = [](const fs::path& p) {
-        std::error_code ec;
-        return fs::is_regular_file(p / "include" / "gbe" / "core.hpp", ec);
-    };
-    if (std::string home = getEnv("GBE_HOME"); !home.empty() && isRuntime(fs::path(home) / "runtime")) {
-        return fs::path(home) / "runtime";
-    }
-    std::error_code ec;
-    for (fs::path dir = fs::absolute(argv0, ec).parent_path(); !dir.empty(); dir = dir.parent_path()) {
-        if (isRuntime(dir / "runtime")) return dir / "runtime";
-        if (dir == dir.parent_path()) break;
-    }
-    return fs::path(GBE_SOURCE_DIR) / "runtime";
-}
-
 bool generate(const fs::path& project) {
     gbe::Diagnostics diags;
     auto result = gbe::codegen::generateProject(project, diags);
@@ -128,7 +95,7 @@ int commandNew(const Args& args, const char* argv0) {
     if (args.positional.size() != 1) return kUsage;
     gbe::Diagnostics diags;
     std::string name = args.options.count("name") ? args.options.at("name") : "";
-    bool ok = gbe::codegen::createProject(args.positional[0], name, findEngineRuntime(argv0), diags);
+    bool ok = gbe::codegen::createProject(args.positional[0], name, gbe::build::findEngineRuntime(argv0), diags);
     printDiagnostics(diags);
     if (!ok) return kFailed;
     std::cout << "Created project in " << args.positional[0] << "\n";

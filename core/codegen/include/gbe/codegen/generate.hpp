@@ -36,6 +36,11 @@ struct GenerateResult {
     int removed = 0;    // stale gen_* files deleted
 };
 
+// Loads the project from its files, then generates.
 std::optional<GenerateResult> generateProject(const std::filesystem::path& projectRoot, Diagnostics& diags);
+
+// Generates from a project that is already in memory (the editor's unsaved
+// state). The images are still read from project.root/assets.
+std::optional<GenerateResult> generateProject(const model::Project& project, Diagnostics& diags);
 
 }  // namespace gbe::codegen

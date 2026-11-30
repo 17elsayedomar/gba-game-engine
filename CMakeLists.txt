@@ -31,5 +31,18 @@ add_subdirectory(third_party)
 add_subdirectory(core)
 add_subdirectory(cli)
 
+# The editor needs Qt 6 (D-003). Tell CMake where Qt is with
+#   -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
+# Without Qt, everything else still builds.
+option(GBE_BUILD_EDITOR "Build the Qt editor (gbe_editor)" ON)
+if(GBE_BUILD_EDITOR)
+    find_package(Qt6 6.5 QUIET COMPONENTS Widgets)
+    if(Qt6_FOUND)
+        add_subdirectory(editor)
+    else()
+        message(STATUS "Qt 6 not found: the editor is skipped (set CMAKE_PREFIX_PATH to your Qt folder)")
+    endif()
+endif()
+
 enable_testing()
 add_subdirectory(tests)

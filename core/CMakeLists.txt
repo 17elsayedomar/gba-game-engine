@@ -6,7 +6,8 @@
 #   model    project, scene and asset files (load, validate, save)
 #   assets   PNG -> GBA tiles and palettes
 #   codegen  model -> Build IR -> generated/ C++ files (deterministic)
-#   build    runs make through devkitPro's MSYS2 shell
+#   build    runs make through devkitPro's MSYS2 shell, reads compiler errors
+#   editor   the editor's open document: edits, undo/redo, save (no Qt!)
 #
 # None of these may use Qt or any other UI library (D-003).
 # =============================================================================
@@ -59,7 +60,17 @@ target_link_libraries(gbe_codegen PUBLIC gbe_model gbe_assets)
 gbe_strict_warnings(gbe_codegen)
 
 add_library(gbe_build STATIC
+    build/src/build_log.cpp
+    build/src/locations.cpp
     build/src/make_runner.cpp)
 target_include_directories(gbe_build PUBLIC build/include)
 target_link_libraries(gbe_build PUBLIC gbe_common)
+# Last fallback for finding the engine's runtime/ folder (tools run from the build tree).
+target_compile_definitions(gbe_build PRIVATE GBE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 gbe_strict_warnings(gbe_build)
+
+add_library(gbe_editor_core STATIC
+    editor/src/document.cpp)
+target_include_directories(gbe_editor_core PUBLIC editor/include)
+target_link_libraries(gbe_editor_core PUBLIC gbe_codegen)
+gbe_strict_warnings(gbe_editor_core)

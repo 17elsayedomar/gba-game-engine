@@ -6,8 +6,10 @@ add_executable(gbe_tests
     unit/test_model.cpp
     unit/test_assets.cpp
     unit/test_codegen.cpp
-    unit/test_project_ops.cpp)
-target_link_libraries(gbe_tests PRIVATE gbe_codegen gbe_build gbe_third_party_doctest)
+    unit/test_project_ops.cpp
+    unit/test_editor.cpp
+    unit/test_build.cpp)
+target_link_libraries(gbe_tests PRIVATE gbe_editor_core gbe_build gbe_third_party_doctest)
 # Tests read the samples and templates from the source tree.
 target_compile_definitions(gbe_tests PRIVATE GBE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 gbe_strict_warnings(gbe_tests)

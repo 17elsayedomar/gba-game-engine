@@ -289,6 +289,18 @@ visible current-file name, an unsaved-changes marker and a "Saved" message (Ctrl
 looked broken because it saved silently); node-graph undo, editable events
 (Pressed/Released) and code generation.
 
+**Carried into the M1.3 editor (2026-11-30, Omar chose A–D):**
+- Done:
+  - Built-in Qt docks with tabs on top; the viewport stays central.
+  - (A) File name in the title, `*` for unsaved changes, and a "Saved ..." message in the
+    status bar and Console.
+  - (B) Double-click rename in the Hierarchy.
+  - (C) A 720×480 canvas with the GBA screen framed in the middle.
+  - (D) Wheel zoom of one step per notch (1, 2, 3, 4, 5, 6, 8×), a hand tool (H) and
+    middle-button panning, and scrollbars.
+- Later: deleting assets, dropping an asset on the Hierarchy, colliders (no
+  collider component yet), node graph.
+
 **Design input:** the isometric grid should not be a separate panel next to the 2D
 scene. A scene should be *either* 2D or isometric, chosen by the user, like a GBA
 video mode. This matches the "rendering profile" plan in `docs/ARCHITECTURE.md`

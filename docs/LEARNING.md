@@ -292,6 +292,66 @@ with a reference image (`tests/emulator/gba_probe.py`).
 
 ---
 
+## 4c. How the editor works inside (M1.3)
+
+### Undo with snapshots
+
+**Problem.** Every edit (move, rename, add component) must be undoable. If each
+kind of edit needs its own hand-written "undo" code, one small mistake there
+quietly breaks the scene.
+
+**Idea.** Before changing the scene, keep a full copy of it. Undo means "put the
+copy back".
+
+**Analogy.** Saving a copy of a drawing before each brush stroke, instead of
+trying to un-paint the stroke.
+
+**Small example.** The robot is at (100, 60). You drag it. Before the first
+mouse move the editor stores "scene with robot at (100, 60)". During the drag
+there are about 60 tiny moves, but they belong to one *session* (one drag), so
+they become **one** undo step. Ctrl+Z restores the stored copy, and the robot
+jumps back to (100, 60).
+
+**Proper terms.**
+- **Undo stack / redo stack**: two lists of stored copies.
+- **Snapshot**: one stored copy.
+- **Merging**: folding the small moves of one drag into one step.
+- The classic alternative is the **Command pattern**: each edit is an object with
+  `apply()` and `revert()`. See D-015 for why snapshots were chosen for now.
+
+**Where in the code.** `core/editor/src/document.cpp`, function `Document::edit`.
+"Unsaved changes" (`*` in the title) compares the scene's text with the text that
+was last saved (`isModified`).
+
+### Panels and signals
+
+Every panel (Hierarchy, Inspector, viewport) reads from the same `Document`. When
+something changes, `EditorState` sends a Qt **signal** `documentChanged`, and each
+panel redraws itself. The panels never talk to each other directly. That is why
+renaming in the Hierarchy also updates the Inspector and the label in the viewport.
+Analogy: a school loudspeaker announcement instead of passing notes to every class.
+(`editor/editor_state.hpp`.)
+
+### Play without saving, and why `make` runs on a thread
+
+- Play generates code from the scene **in memory**, so you can try a change without
+  saving it. It is also undoable afterwards.
+- `make` takes about a second. If the window waited for it, it would freeze. So
+  `make` runs on a second **thread** (a worker that runs at the same time). The
+  worker passes each output line back to the window's thread, which adds it to the
+  Console (`editor/play_controller.cpp`).
+- The compiler's error lines look like `scripts/broken.cpp:3:13: error: ...`, which
+  means file, line, column, message. `core/build/src/build_log.cpp` splits them into
+  those four parts, so the Console can show them in red and open the file.
+
+**Exercises.**
+1. Drag the robot, then press Ctrl+Z once. Count how many undo steps one drag made.
+2. Type a new X in the Inspector and press Play without saving. Does mGBA show the
+   new position? Now close the editor: it asks whether to save. Why?
+3. Put a typo in a file in `scripts/` and press Play. Double-click the red line.
+
+---
+
 ## 5. Fixed-point numbers (preview — used from Phase 2)
 
 **Problem.** The GBA has no hardware for decimal numbers like 1.5. Software decimal

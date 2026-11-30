@@ -60,8 +60,21 @@ flowchart LR
 | 10 | `tests/`, `samples/` | both | Unit, golden, ROM and emulator tests; demo projects | — |
 
 The **command layer** sits between the UI and the model: every edit (move object,
-add component) is a small `Command` object with `apply()` and `revert()`. That gives
-undo/redo for free and lets us test editor behaviour without a window.
+add component) goes through one place that records undo/redo, so editor behaviour can be
+tested without a window.
+
+*As implemented in M1.3* (`core/editor`, proposed D-015):
+- `gbe::editor::Document` owns the open project and its start scene. All edits are
+  methods (`createObject`, `moveObject`, `addComponent`, `setComponentField`, ...). Each
+  one stores a whole-scene snapshot instead of a per-command `revert()`.
+- Drags and spin-box typing use an edit *session*, so one drag = one undo step.
+- The Qt editor (`editor/`) only calls `Document` and redraws on a `documentChanged`
+  signal. It holds no scene data of its own besides caches (sprite pixmaps).
+- **Play** generates from the in-memory project, not from the saved files. So Play
+  needs no save, and the code built is exactly what is on screen. `make` runs on a
+  worker thread, so the window stays responsive. On Windows it is started with
+  `CreateProcess` and no console window (`_popen` hangs in GUI programs). mGBA is
+  started with `QProcess`, and the previous instance is closed first.
 
 The **CLI** uses exactly the same core libraries as the editor. If the CLI can build
 a project, the editor can too — and CI can test everything headlessly.
@@ -348,10 +361,11 @@ gba-game-engine/
   docs/                      documentation (this file, decisions, ...)
   CMakeLists.txt  cmake/     host build (tools + tests; GBA builds use make)
   core/                      UI-independent C++ libraries
-    common/ model/ meta/ assets/ codegen/ build/ emu/   (M1.2 has common, model,
-                             assets, codegen, build; each has include/ and src/)
+    common/ model/ meta/ assets/ codegen/ build/ emu/ editor/   (M1.3 has common,
+                             model, assets, codegen, build, editor; each has include/
+                             and src/. core/editor = undoable document, no Qt)
   cli/                       gbe command-line tool
-  editor/                    desktop app (UI only)
+  editor/                    desktop app, Qt 6 Widgets (UI only; gbe_editor.exe)
   runtime/                   GBA runtime (C++ subset)
     include/gbe/             public headers
     src/                     implementation, one folder per module

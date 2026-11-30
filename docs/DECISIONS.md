@@ -196,6 +196,34 @@ supersedes it and explain why.
 - **Revisit if:** one scene genuinely needs two projections at once (for example, a 2D
   HUD over an isometric world; that is better modeled as a UI layer than a second profile).
 
+## D-015 — Editor undo stores whole-scene snapshots, in the UI-independent core
+- **Date:** 2026-11-30 — **Status:** Proposed (implemented in M1.3, awaiting Omar's approval)
+- **Problem:** Undo/redo for editor edits. ARCHITECTURE section 2 proposed one
+  `Command` class per kind of edit, each with `apply()` and `revert()`. D-003 listed
+  Qt's `QUndoStack` as a benefit.
+- **Options:**
+  1. `QUndoStack` in `editor/`. Ready-made, but the history would live in Qt code, so
+     undo could not be tested without a window. The D-003 constraint also keeps Qt types
+     out of `core/`.
+  2. A hand-written `Command` class per edit (move, rename, add component, ...), each
+     with its own `revert()`. Small memory use, but every new edit needs correct undo
+     code, and a buggy `revert()` silently corrupts the scene.
+  3. **Snapshots:** before each edit, the core copies the whole scene. Undo restores the
+     copy. A drag is one "session", so its many small moves merge into one undo step.
+     Edits that change nothing are skipped (the saved scene text is compared).
+- **Selected (proposed):** 3, in `core/editor` (`gbe::editor::Document`).
+- **Reasoning:**
+  - Every edit is undoable automatically, with no per-edit undo code to get wrong.
+  - Tested without a UI (`tests/unit/test_editor.cpp`).
+  - "Unsaved changes" (`*`) is exact: compare the scene text with the saved text.
+  - Phase 1 scenes are a few KB, so copying them per edit is cheap.
+- **Tradeoffs:**
+  - Memory grows with scene size × number of steps. There is no step limit yet.
+  - Undo covers the scene only. Project-level changes (importing an asset) are not undone.
+- **Revisit if:** scenes reach hundreds of KB (tile maps, large levels) or undo feels
+  slow. Then store only the changed parts (diffs), or switch to option 2 for large
+  data such as tile painting.
+
 ## D-013 — Working name
 - **Date:** 2026-11-24 — **Status:** Accepted (temporary)
 - **Selected:** "GBA Game Engine" until a final name is chosen. Code identifiers are

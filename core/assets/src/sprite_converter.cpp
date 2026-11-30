@@ -106,6 +106,33 @@ std::optional<ConvertedSprite> convertSprite4bpp(const Image& image, const std::
     return sprite;
 }
 
+Image toImage(const ConvertedSprite& sprite) {
+    Image image;
+    image.width = sprite.width;
+    image.height = sprite.height;
+    image.rgba.assign(static_cast<size_t>(sprite.width) * static_cast<size_t>(sprite.height) * 4, 0);
+    const int tilesPerRow = sprite.width / 8;
+    // 5 bits -> 8 bits: repeat the top bits in the bottom, so 31 becomes 255
+    // (not 248) and black stays 0.
+    auto expand = [](int c5) { return static_cast<std::uint8_t>((c5 << 3) | (c5 >> 2)); };
+    for (int y = 0; y < sprite.height; ++y) {
+        for (int x = 0; x < sprite.width; ++x) {
+            const size_t tile = static_cast<size_t>((y / 8) * tilesPerRow + x / 8);
+            const std::uint32_t row = sprite.tiles[tile * 8 + static_cast<size_t>(y % 8)];
+            const int index = static_cast<int>((row >> ((x % 8) * 4)) & 0xF);
+            if (index == 0) continue;  // transparent
+            const std::uint16_t color = sprite.palette[static_cast<size_t>(index)];
+            std::uint8_t* px = &image.rgba[(static_cast<size_t>(y) * static_cast<size_t>(sprite.width) +
+                                            static_cast<size_t>(x)) * 4];
+            px[0] = expand(color & 31);
+            px[1] = expand((color >> 5) & 31);
+            px[2] = expand((color >> 10) & 31);
+            px[3] = 255;
+        }
+    }
+    return image;
+}
+
 std::optional<ConvertedSprite> convertSpriteFile(const std::filesystem::path& path, const std::string& displayPath,
                                                  Diagnostics& diags) {
     auto image = loadPng(path, displayPath, diags);

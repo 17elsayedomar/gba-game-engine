@@ -33,7 +33,7 @@ first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
   than planned. Omar confirmed in the sprite viewer and on a real GBA (EZ-Flash IV)
   on 2026-11-30, after one unexplained white screen on the first try.
 
-### M1.2 — Headless pipeline (CLI)  ✅ (2026-11-30 automatically tested + emulator verified; review pending)
+### M1.2 — Headless pipeline (CLI)  ✅ (2026-11-30 automatically tested + emulator verified; manually tested and reviewed by Omar)
 `core/model`, `core/assets` (PNG → 4bpp tiles + palette), `core/codegen`, `core/build`, `cli/`.
 - **Accept:**
   1. `gbe new MyGame` creates the documented folder layout.
@@ -54,8 +54,11 @@ first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
   which is now the golden output; it differs from the hand-written M1.1 files only in
   formatting (80-column comments, one field per line).
 
-### M1.3 — Minimal editor  ⬜
+### M1.3 — Minimal editor  🟨 (2026-11-30 implemented; drag/snap and Omar's review pending)
 Window with Scene viewport, Hierarchy, Inspector, Asset list, Console; Play button.
+Also includes Omar's prototype feedback A–D: file name and `*` in the title plus a
+"Saved" message; double-click rename; a canvas larger than the GBA screen; wheel zoom in
+whole steps, hand tool and scrollbars. Asset deletion and drag-to-create come later.
 - **Accept:**
   1. Create project, import PNG, create GameObject, add SpriteRenderer — no code typed.
   2. Drag the sprite in the viewport; Inspector shows integer pixel position; grid snapping works.
@@ -66,6 +69,17 @@ Window with Scene viewport, Hierarchy, Inspector, Asset list, Console; Play butt
   7. Build errors appear in the Console with file and line.
   8. Measured Play-to-mGBA time on this laptop is recorded (target < 10 s warm).
   9. Resource panel shows OBJ tiles and palette banks used (estimated).
+- **Result (2026-11-30, waiting for Omar's review):**
+  - 3, 4, 6, 9 and the non-UI part of 1 pass in `gbe_tests` (editor document library
+    `core/editor`), 7 in a parser unit test.
+  - In the real editor window, driven by the assistant:
+    - 5: Play shows the robot where the Inspector said;
+    - 7: a broken script shows `file:line: error` in red;
+    - Inspector moves, undo, rename and save work.
+  - 8: Play-to-mGBA takes 1.91 s on the first build and 1.30 s warm.
+  - **Not yet checked:** 2 (dragging with the mouse and grid snapping), and the
+    New Project / Import dialogs in the UI. These need Omar's run of
+    `docs/TESTING.md` "M1.3 editor by hand".
 
 ## Research spikes (hand-written prototypes; can overlap Phase 2)
 - **S1 Isometric depth & occlusion** ⬜ — a few blocks at different heights, one

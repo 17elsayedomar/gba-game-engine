@@ -8,6 +8,8 @@ aqtinstall.log
 
 # --- Build output (host and GBA) ---
 build/
+# ...except the engine's build library and its headers (source code, not output)
+!/core/**/build/
 out/
 *.elf
 *.gba

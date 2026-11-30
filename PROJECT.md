@@ -31,9 +31,9 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 | Item | Value |
 |---|---|
 | Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
-| Milestone | M1.2 ✅ headless CLI pipeline (all 10 acceptance criteria pass in automated tests). Next: M1.3 (minimal Qt editor) |
-| State | M1.2 waiting for Omar's review; confirm before starting M1.3 |
-| Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
+| Milestone | M1.2 ✅ headless CLI pipeline (reviewed by Omar). M1.3 🟨 minimal Qt editor: implemented; all criteria except mouse drag/snap checked |
+| State | M1.3 waiting for Omar's manual test (`docs/TESTING.md` "M1.3 editor by hand") and review; D-015 (snapshot undo) awaiting approval |
+| Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
 ### Decisions
@@ -41,6 +41,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
   runtime/generated code/scripts, D-005 JSON project format, D-012 `gen_` file-name
   prefix for generated files, D-013 working name, D-014 one rendering profile per scene,
   **D-003 editor UI = Qt 6 Widgets** (chosen by Omar after testing both prototypes).
+- Proposed: D-015 editor undo by whole-scene snapshots in `core/editor` (implemented in M1.3).
 - Open: D-009 engine license (not urgent).
 
 ### About Omar (to tailor explanations)
@@ -55,7 +56,7 @@ examples are for learning; released samples will use generic original assets.
 | Tool | Status |
 |---|---|
 | devkitPro / devkitARM | Installed at `C:\devkitPro` (GCC 16.1.0, make, gbafix, grit). Build via `C:\devkitPro\msys2\usr\bin\bash.exe -lc '...'` |
-| Qt | 6.8.3 MSVC 2022 at `C:\Qt\6.8.3\msvc2022_64` (qtbase only, 1.96 GB, via aqtinstall). Used only by `prototypes/qt_editor` |
+| Qt | 6.8.3 MSVC 2022 at `C:\Qt\6.8.3\msvc2022_64` (qtbase only, 1.96 GB, via aqtinstall). Used by `editor/` (pass `-DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64` to CMake) and `prototypes/qt_editor` |
 | Avast antivirus | Scans each new `.exe` on first launch (slows first run); intercepts HTTPS (Python downloads need a CA bundle that includes the Avast root) |
 | mGBA | 0.10.3 at `C:\Program Files\mGBA` (not on PATH). Upstream latest 0.10.5. `mGBA.exe -g` starts a GDB server (port 2345); `mgba-sdl.exe` ignores `-g`. |
 | Arm GNU Toolchain 15.2 (standalone) | On PATH. Not devkitARM; must not be picked up by our builds. |
@@ -87,6 +88,16 @@ Host pipeline (M1.2; build: `docs/TESTING.md` "Commands"):
 - **Automatically tested** (26 unit cases) and **Emulator verified** (automated
   pipeline test with a frame rebuilt from mGBA memory).
 
+Editor (M1.3, `build\host\bin\Release\gbe_editor.exe`, Qt 6 Widgets):
+- Docked panels: Scene viewport, Hierarchy, Inspector, Assets, Console and Resources.
+- Viewport: drag to move, 8 px snap, wheel zoom, hand tool.
+- Undo/redo and save with a `*` marker.
+- Play (F5): generate from memory, build on a worker thread, start mGBA. About 1.3 s warm.
+- Build errors in the Console with file and line.
+- Edits go through `core/editor` (`Document`, no Qt; snapshot undo, D-015).
+- **Automatically tested** (editor core); the window was **manually tested** by the
+  assistant, except mouse dragging and snapping.
+
 Tools: `tools/png_to_gba_reference.py` (PNG → 4bpp tile/palette C++ arrays; the C++
 converter matches it byte for byte on `robot.png`).
 
@@ -97,11 +108,12 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. Omar reviews M1.2 (try the CLI steps in `docs/TESTING.md`; optionally run the
-   ROM made by `gbe build` on the EZ-Flash IV).
-2. M1.3 minimal Qt editor on top of `core/` (confirm with Omar first). Carry over Omar's prototype feedback
-   (`docs/EDITOR_FRAMEWORKS.md` section 9): movable central panels, tabs on top,
-   colliders drawn in the viewport, asset deletion, save feedback, larger canvas.
+1. Omar runs `docs/TESTING.md` "M1.3 editor by hand" (especially dragging and snap,
+   steps 4–6) and reviews M1.3; decide D-015.
+2. Fix what his test finds, then plan Phase 2 (basic gameplay: input, scripts,
+   animation). Confirm with Omar first.
+3. Later editor items: deleting assets, dropping an asset on the Hierarchy, colliders in
+   the viewport.
 
 ## Known limitations / risks (top items)
 
@@ -117,8 +129,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
 
 ## Testing status
 
-M1.0 and M1.1 emulator verified, M1.1 also real-hardware verified. M1.2: `ctest`
-2/2 (unit 26/26 cases; pipeline + emulator test). `proto_core` 13/13 tests passing; prototype measurements in
+M1.0 and M1.1 emulator verified, M1.1 also real-hardware verified. M1.2 and M1.3:
+`ctest` 2/2 (unit 37/37 cases; pipeline + emulator test). M1.3 window tested by the
+assistant except mouse drag/snap. `proto_core` 13/13 tests passing; prototype measurements in
 `docs/EDITOR_FRAMEWORKS.md`. Details and labels: `docs/TESTING.md`.
 
 ## Documentation map
@@ -184,3 +197,15 @@ M1.0 and M1.1 emulator verified, M1.1 also real-hardware verified. M1.2: `ctest`
   checked pixel by pixel against `robot.png`). All 10 acceptance criteria pass.
   Not done: real screenshot capture, run on another machine, real-GBA run of a
   `gbe build` ROM.
+- **2026-11-30 (evening)** — Omar's CLI test passes (steps 1–6, 8). M1.3, after Omar
+  confirmed; he chose built-in Qt docks and feedback items A–D.
+  - Built `core/editor` (undoable `Document`, D-015 proposed), `build_log`, `locations`,
+    a `CreateProcess` make runner, and `editor/` (Qt).
+  - Tests: 37 unit cases; `ctest` 2/2.
+  - The assistant drove the real window: select, Inspector move, Play (mGBA shows the
+    new position), undo, wheel zoom, rename, save, and a compiler error shown with
+    file:line.
+  - Play time: 1.91 s first build, 1.30 s warm.
+  - Found and fixed: `core/build/` had never been committed (`.gitignore`).
+  - Not done: mouse drag and snap in the viewport (needs Omar), the New Project and
+    Import dialogs, the close prompt with unsaved changes.

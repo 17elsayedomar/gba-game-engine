@@ -4,6 +4,32 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-11-30 — M1.3: minimal Qt editor
+- Added `editor/` (`gbe_editor.exe`, Qt 6 Widgets), built when CMake finds Qt
+  (`-DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64`):
+  - panels: Scene viewport (GBA screen framed on a larger canvas, wheel zoom, hand
+    tool, 8 px snap grid, drag to move), Hierarchy (nesting, double-click rename),
+    Inspector (Name, Transform X/Y, SpriteRenderer sprite/priority, Add/Remove
+    Component), Assets (import PNG, thumbnails, Add to Scene), Console (compiler errors
+    with file and line; double-click opens the file), Resources (sprites, OBJ tiles,
+    palette banks);
+  - menus, toolbar, undo/redo and Play (F5): generates from the unsaved scene, builds
+    on a worker thread, starts mGBA;
+  - title with the file name and `*`, a "Saved" message, a save prompt on close.
+- Added `core/editor` (`gbe::editor::Document`): an undoable editing API without Qt,
+  using whole-scene snapshots (proposed D-015).
+- `core/build`:
+  - new `build_log` (parses compiler and linker output) and `locations` (finds the
+    engine runtime and mGBA; shared by CLI and editor);
+  - `runMake` now uses `CreateProcessW` on Windows (no console window, no `_popen`).
+- `core/codegen`: `generateProject` works from an in-memory project.
+- `core/assets`: `toImage` decodes converted tiles back to RGBA for previews.
+- Tests: `test_editor.cpp`, `test_build.cpp` (37 cases in total).
+- Fixed `.gitignore`: `build/` also hid `core/build/`, so that library was missing from
+  the M1.2 commit.
+- Docs: TESTING (commands, manual M1.3 procedure, results), ROADMAP, ARCHITECTURE,
+  DECISIONS D-015, LEARNING §4c, EDITOR_FRAMEWORKS section 9.
+
 ### 2026-11-30 — M1.2: headless pipeline (`gbe` command line)
 - Added the host build (`CMakeLists.txt`, `cmake/embed_templates.cmake`; MSVC, C++20,
   `/W4`) and vendored `third_party/` doctest 2.5.3, nlohmann/json 3.12.0, stb_image 2.34

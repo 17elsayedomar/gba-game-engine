@@ -59,6 +59,11 @@ struct ConvertedSprite {
 std::optional<ConvertedSprite> convertSprite4bpp(const Image& image, const std::string& displayPath,
                                                  Diagnostics& diags);
 
+// The reverse: decodes the tiles and palette back into an image, exactly as the
+// GBA will show it (5-bit colors stretched to 8 bits; index 0 transparent).
+// The editor uses this so its viewport shows the game's real colors.
+Image toImage(const ConvertedSprite& sprite);
+
 // loadPng + convertSprite4bpp.
 std::optional<ConvertedSprite> convertSpriteFile(const std::filesystem::path& path, const std::string& displayPath,
                                                  Diagnostics& diags);

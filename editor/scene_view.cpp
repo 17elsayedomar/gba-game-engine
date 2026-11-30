@@ -1,0 +1,264 @@
+#include "scene_view.hpp"
+
+#include <QGraphicsPixmapItem>
+#include <QGraphicsRectItem>
+#include <QGraphicsSimpleTextItem>
+#include <QMouseEvent>
+#include <QScrollBar>
+#include <QTimer>
+#include <QWheelEvent>
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+
+#include "editor_state.hpp"
+
+using gbe::editor::Point;
+
+namespace {
+constexpr int kScreenW = 240, kScreenH = 160;
+// One screen width/height of extra room on every side of the GBA screen.
+const QRectF kCanvas(-kScreenW, -kScreenH, kScreenW * 3, kScreenH * 3);
+constexpr int kGrid = 8;  // the GBA's tile size
+constexpr int kObjectIdKey = 0;  // QGraphicsItem::data() slot holding the object ID
+
+QColor parseHexColor(const std::string& hex) {
+    QColor color(QString::fromStdString(hex));
+    return color.isValid() ? color : QColor(Qt::black);
+}
+
+// GBA colors have 5 bits per channel: show the backdrop the way the GBA will.
+QColor toGbaColor(QColor c) {
+    auto level = [](int v) { return ((v >> 3) << 3) | ((v >> 3) >> 2); };
+    return QColor(level(c.red()), level(c.green()), level(c.blue()));
+}
+}  // namespace
+
+SceneView::SceneView(EditorState* state, QWidget* parent)
+    : QGraphicsView(parent), state_(state), canvas_(new QGraphicsScene(this)) {
+    setScene(canvas_);
+    canvas_->setSceneRect(kCanvas);
+    setBackgroundBrush(QColor(40, 40, 46));
+    setTransformationAnchor(AnchorUnderMouse);  // zoom towards the mouse
+    setMouseTracking(true);
+
+    // Outside the GBA screen: a slightly lighter area marks the whole canvas.
+    canvas_->addRect(kCanvas, Qt::NoPen, QColor(52, 52, 60))->setZValue(-3000);
+    screen_ = canvas_->addRect(0, 0, kScreenW, kScreenH, Qt::NoPen, Qt::black);
+    screen_->setZValue(-2000);
+    // Yellow frame in front of everything. A "cosmetic" pen stays 1 screen
+    // pixel wide at every zoom level.
+    QPen framePen(QColor(255, 220, 80), 1);
+    framePen.setCosmetic(true);
+    canvas_->addRect(-0.5, -0.5, kScreenW + 1, kScreenH + 1, framePen)->setZValue(2000);
+    auto* label = canvas_->addSimpleText("GBA screen 240 x 160");
+    label->setBrush(QColor(255, 220, 80));
+    label->setFlag(QGraphicsItem::ItemIgnoresTransformations);  // text keeps its size when zooming
+    label->setPos(0, kScreenH + 2);
+
+    QPen selectionPen(QColor(80, 200, 255), 2);
+    selectionPen.setCosmetic(true);
+    selectionBox_ = canvas_->addRect(0, 0, 1, 1, selectionPen);
+    selectionBox_->setZValue(1999);
+    selectionLabel_ = canvas_->addSimpleText("");
+    selectionLabel_->setBrush(QColor(80, 200, 255));
+    selectionLabel_->setFlag(QGraphicsItem::ItemIgnoresTransformations);
+    selectionLabel_->setZValue(1999);
+
+    applyZoom();
+    connect(state_, &EditorState::documentChanged, this, &SceneView::sync);
+    connect(state_, &EditorState::selectionChanged, this, &SceneView::sync);
+    // Centered once the window has its final size (right after it is shown).
+    connect(state_, &EditorState::projectOpened, this,
+            [this] { QTimer::singleShot(0, this, &SceneView::centerOnScreen); });
+}
+
+void SceneView::centerOnScreen() { centerOn(kScreenW / 2.0, kScreenH / 2.0); }
+
+void SceneView::zoomBy(int steps) {
+    const int count = static_cast<int>(std::size(kZoomSteps));
+    const int next = std::clamp(zoomStep_ + steps, 0, count - 1);
+    if (next == zoomStep_) return;
+    zoomStep_ = next;
+    applyZoom();
+}
+
+void SceneView::applyZoom() {
+    // Qt measures in logical pixels, so 3x on a 150% display would be 4.5 real
+    // pixels per GBA pixel and the pixels would look uneven. Round to a whole
+    // number of real screen pixels so every GBA pixel has the same size.
+    const double ratio = devicePixelRatioF();
+    const double physical = std::max(1.0, std::round(zoom() * ratio));
+    setTransform(QTransform::fromScale(physical / ratio, physical / ratio));
+    emit zoomChanged(zoom());
+}
+
+void SceneView::setSnapToGrid(bool snap) {
+    snap_ = snap;
+    viewport()->update();
+}
+
+void SceneView::setHandTool(bool on) {
+    hand_ = on;
+    setDragMode(on ? ScrollHandDrag : NoDrag);
+}
+
+void SceneView::sync() {
+    if (!state_->hasDocument()) return;
+    const auto& doc = state_->document();
+    const auto& scene = doc.scene();
+    screen_->setBrush(toGbaColor(parseHexColor(scene.backgroundColor)));
+
+    // 1. Remove items of objects that no longer exist.
+    std::set<std::string> alive;
+    for (const auto& o : scene.objects) alive.insert(o.id);
+    for (auto it = items_.begin(); it != items_.end();) {
+        if (!alive.count(it->first)) {
+            delete it->second.sprite;
+            delete it->second.marker;
+            it = items_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    // 2. Create or update one item per object.
+    for (size_t index = 0; index < scene.objects.size(); ++index) {
+        const auto& object = scene.objects[index];
+        ObjectItems& items = items_[object.id];
+        if (!items.sprite) {
+            items.sprite = canvas_->addPixmap({});
+            items.sprite->setTransformationMode(Qt::FastTransformation);  // crisp pixels when zoomed
+            QPen pen(QColor(200, 200, 220), 1);
+            pen.setCosmetic(true);
+            items.marker = canvas_->addRect(0, 0, kGrid, kGrid, pen, QColor(200, 200, 220, 60));
+            items.sprite->setData(kObjectIdKey, QString::fromStdString(object.id));
+            items.marker->setData(kObjectIdKey, QString::fromStdString(object.id));
+        }
+        const std::string sprite = gbe::editor::spriteOf(object);
+        QPixmap pixmap = sprite.empty() ? QPixmap() : state_->pixmapFor(sprite);
+        items.sprite->setPixmap(pixmap);
+        items.sprite->setVisible(!pixmap.isNull());
+        items.marker->setVisible(pixmap.isNull());
+        Point p = gbe::editor::worldPosition(scene, object);
+        // On the GBA, the sprite with the LOWER entry number is drawn on top, and
+        // entries are given out in hierarchy order. So earlier objects go on top.
+        const double z = -static_cast<double>(index);
+        for (QGraphicsItem* item : {static_cast<QGraphicsItem*>(items.sprite), static_cast<QGraphicsItem*>(items.marker)}) {
+            item->setPos(p.x, p.y);
+            item->setZValue(z);
+        }
+    }
+
+    // 3. Selection frame and name.
+    const auto* selected = gbe::editor::findObject(scene, state_->selected());
+    selectionBox_->setVisible(selected != nullptr);
+    selectionLabel_->setVisible(selected != nullptr);
+    if (selected) {
+        const ObjectItems& items = items_[selected->id];
+        QRectF box = items.sprite->isVisible() ? items.sprite->sceneBoundingRect() : items.marker->sceneBoundingRect();
+        selectionBox_->setRect(box.adjusted(-0.5, -0.5, 0.5, 0.5));
+        selectionLabel_->setText(QString::fromStdString(selected->name));
+        selectionLabel_->setPos(box.left(), box.top() - 7);
+    }
+}
+
+QPoint SceneView::toGba(const QPointF& viewPos) const {
+    QPointF p = mapToScene(viewPos.toPoint());
+    return {static_cast<int>(std::floor(p.x())), static_cast<int>(std::floor(p.y()))};
+}
+
+std::string SceneView::objectAt(const QPointF& scenePos) const {
+    // items() returns the topmost item first. Sprites are hit only on visible
+    // (non-transparent) pixels, like the player would see them.
+    for (QGraphicsItem* item : canvas_->items(scenePos)) {
+        QVariant id = item->data(kObjectIdKey);
+        if (!id.isValid() || !item->isVisible()) continue;
+        if (auto* pixmapItem = qgraphicsitem_cast<QGraphicsPixmapItem*>(item)) {
+            QPointF local = pixmapItem->mapFromScene(scenePos);
+            QImage image = pixmapItem->pixmap().toImage();
+            QPoint pixel(static_cast<int>(std::floor(local.x())), static_cast<int>(std::floor(local.y())));
+            if (!image.valid(pixel) || qAlpha(image.pixel(pixel)) == 0) continue;
+        }
+        return id.toString().toStdString();
+    }
+    return {};
+}
+
+void SceneView::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::MiddleButton) {
+        panning_ = true;
+        panLast_ = event->position().toPoint();
+        viewport()->setCursor(Qt::ClosedHandCursor);
+        return;
+    }
+    if (hand_ || event->button() != Qt::LeftButton || !state_->hasDocument()) {
+        return QGraphicsView::mousePressEvent(event);
+    }
+    const std::string hit = objectAt(mapToScene(event->position().toPoint()));
+    state_->select(hit);
+    const auto* object = gbe::editor::findObject(state_->document().scene(), hit);
+    if (object && gbe::editor::localPosition(*object)) {
+        Point p = gbe::editor::worldPosition(state_->document().scene(), *object);
+        dragging_ = true;
+        dragSession_ = state_->document().newSession();  // the whole drag = one undo step
+        dragOffset_ = toGba(event->position()) - QPoint(p.x, p.y);
+    }
+}
+
+void SceneView::mouseMoveEvent(QMouseEvent* event) {
+    QPoint gba = toGba(event->position());
+    emit hoveredPixel(gba.x(), gba.y());
+    if (panning_) {
+        QPoint now = event->position().toPoint();
+        QPoint delta = now - panLast_;
+        panLast_ = now;
+        horizontalScrollBar()->setValue(horizontalScrollBar()->value() - delta.x());
+        verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
+        return;
+    }
+    if (!dragging_) return QGraphicsView::mouseMoveEvent(event);
+    QPoint target = gba - dragOffset_;
+    if (snap_) {
+        auto snap = [](int v) { return static_cast<int>(std::lround(v / static_cast<double>(kGrid))) * kGrid; };
+        target = QPoint(snap(target.x()), snap(target.y()));
+    }
+    const std::string id = state_->selected();
+    const int session = dragSession_;
+    state_->apply([&](gbe::editor::Document& doc, gbe::Diagnostics&) {
+        return doc.moveObject(id, {target.x(), target.y()}, session);
+    });
+}
+
+void SceneView::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::MiddleButton) {
+        panning_ = false;
+        viewport()->unsetCursor();
+        return;
+    }
+    dragging_ = false;
+    QGraphicsView::mouseReleaseEvent(event);
+}
+
+void SceneView::wheelEvent(QWheelEvent* event) {
+    // One wheel notch (120 units) = one zoom step. Touchpads send smaller
+    // amounts, so they are added up until they make a whole notch.
+    wheelAccumulated_ += event->angleDelta().y();
+    int steps = wheelAccumulated_ / 120;
+    wheelAccumulated_ -= steps * 120;
+    if (steps != 0) zoomBy(steps);
+    event->accept();
+}
+
+void SceneView::drawForeground(QPainter* painter, const QRectF& rect) {
+    if (!snap_) return;
+    // The 8x8 grid (the GBA's tile size), over the whole canvas.
+    QPen pen(QColor(255, 255, 255, 28), 0);  // width 0 = always 1 screen pixel
+    painter->setPen(pen);
+    const QRectF area = rect.intersected(kCanvas);
+    const int left = static_cast<int>(std::floor(area.left() / kGrid)) * kGrid;
+    const int top = static_cast<int>(std::floor(area.top() / kGrid)) * kGrid;
+    for (int x = left; x <= area.right(); x += kGrid) painter->drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
+    for (int y = top; y <= area.bottom(); y += kGrid) painter->drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
+}

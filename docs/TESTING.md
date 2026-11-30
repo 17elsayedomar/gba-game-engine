@@ -45,10 +45,14 @@ C:\devkitPro\msys2\usr\bin\bash.exe -lc 'cd "/c/path/to/copy" && make'
 C:\devkitPro\msys2\usr\bin\bash.exe -lc 'cd "/c/Users/13135/Documents/gba-game-engine/samples/hello_sprite" && make'
 python samples\hello_sprite\tests\check_oam.py
 
-# M1.2: build the host tools (gbe.exe) and all tests. Use the full CMake path:
-# devkitPro's MSYS2 is first on PATH and its cmake cannot build MSVC projects.
-& "C:\Program Files\CMake\bin\cmake.exe" -S . -B build/host -G "Visual Studio 17 2022" -A x64
+# M1.2/M1.3: build the host tools (gbe.exe, gbe_editor.exe) and all tests. Use the full
+# CMake path: devkitPro's MSYS2 is first on PATH and its cmake cannot build MSVC projects.
+# CMAKE_PREFIX_PATH tells CMake where Qt is; without it the editor is skipped (CLI still builds).
+& "C:\Program Files\CMake\bin\cmake.exe" -S . -B build/host -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 & "C:\Program Files\CMake\bin\cmake.exe" --build build/host --config Release
+# Start the editor (optionally with a project file; otherwise it reopens the last one)
+build\host\bin\Release\gbe_editor.exe
+build\host\bin\Release\gbe_editor.exe C:\path\to\MyGame\MyGame.gbeproj --log editor.log
 # Run everything (unit tests + emulator pipeline test; mGBA windows open briefly)
 & "C:\Program Files\CMake\bin\ctest.exe" --test-dir build/host -C Release --output-on-failure
 # Or separately
@@ -96,6 +100,36 @@ the scene's backdrop.
   7. Optional: run it on the EZ-Flash IV; expect the same picture.
   8. Try an error: `& $gbe add-sprite C:\Users\13135\Documents\MyGame --name X --sprite nope --x 0 --y 0`
      → a clear error naming the missing sprite, exit code 1.
+- **M1.3 editor by hand** (start `build\host\bin\Release\gbe_editor.exe`; mGBA must be at
+  `C:\Program Files\mGBA\mGBA.exe` or set the `MGBA` environment variable):
+  1. File > New Project: name `EdGame`, pick `C:\Users\13135\Documents` → the title shows
+     `EdGame - scenes/Main.scene - GBA Game Engine`; the viewport shows a black 240×160
+     screen with a yellow frame inside a larger grey canvas.
+  2. Click "Import PNG..." in the Assets panel (or File > Import PNG) → pick `samples\hello_sprite\assets\robot.png` → the list shows
+     the robot with "16x16, 5 colors, 4 tiles".
+  3. Select the robot, click "Add to Scene" → an object "robot" appears in the Hierarchy and
+     in the middle of the screen; Resources shows Sprites 1/128, tiles 4/1024, banks 1/16.
+  4. Drag the robot with the mouse → the Inspector X/Y change in whole numbers while you drag;
+     the title gets a `*`.
+  5. Press G (Snap to 8 px Grid), drag again → X and Y stay multiples of 8 (grid lines visible).
+  6. Ctrl+Z → the robot jumps back to where the whole drag started (one undo per drag);
+     Ctrl+Y → forward again. Edit menu text names the step ("Undo Move robot").
+  7. Type X = 150, Y = 90 in the Inspector, press F5 (Play) → Console shows "generated/: ...",
+     make lines (tick "Show full build output" to see all), then "Play: mGBA started ...
+     after T s"; mGBA shows the robot at (150, 90) on black. Note T.
+  8. Press F5 again without changes → T should be smaller (warm build); the old mGBA closes.
+  9. Ctrl+S → `*` disappears, status bar says "Saved scenes/Main.scene".
+  10. Double-click the object in the Hierarchy, type `Hero`, Enter → name changes everywhere.
+  11. Edit > Create GameObject (Ctrl+Shift+N), Inspector > Add Component > SpriteRenderer →
+      a second robot appears; Resources still shows 4 tiles (shared) but 2 sprites.
+  12. Select it, press Delete → it disappears; Ctrl+Z brings it back.
+  13. Mouse wheel over the viewport → zoom changes one step per notch (status bar "Zoom Nx");
+      H (Hand Tool) then drag, or middle-button drag → the view pans; scrollbars move.
+  14. Close the window with unsaved changes → a Save / Discard / Cancel question. Pick Save;
+      reopen the editor → same project, same objects and positions.
+  15. Create `scripts\broken.cpp` in the project containing `int f() { return 1 }`, press F5 →
+      the Console shows a red line `scripts/broken.cpp:1:...: error: expected ';' ...`;
+      double-clicking it opens the file. Delete `broken.cpp` afterwards.
 
 ## Recent results
 | Date | What | Result | Label |
@@ -121,8 +155,17 @@ the scene's backdrop.
 | 2026-11-30 | **M1.2** `ctest` (both tests) | 2/2 pass | **Automatically tested** |
 | 2026-11-30 | **M1.2** "CLI by hand" steps 1–6 and 8, by Omar (project in `Documents\MyGame`) | Every step printed the expected message; build 3.9 s; mGBA shows the robot at about (100, 60) on black; the missing-sprite error names the scene and the sprite. Step 7 (real GBA) not done | **Manually tested**, **Emulator verified** |
 
+| 2026-11-30 | **M1.3** unit tests `gbe_tests` (new `test_editor.cpp`, `test_build.cpp`): editor document create/import/add-component without the UI (acceptance 1 core part), undo/redo of create/move/add-component incl. one undo per drag and skipped no-op edits (3), save → reopen identical (4), move to (150, 90) changes exactly 3 lines of `gen_scene_main.cpp` (the comment, `.x`, `.y`) (6), compiler-output parser with file/line/column (7), resource counts 1 sprite / 4 tiles / 1 bank, shared tiles for a second copy (9), editor preview colors equal GBA colors | 37/37 cases, 1,070 assertions pass | **Automatically tested** |
+| 2026-11-30 | **M1.3** `ctest` after the editor work (unit + emulator pipeline test, the latter now through the new `CreateProcess`-based make runner) | 2/2 pass | **Automatically tested**, **Emulator verified** |
+| 2026-11-30 | **M1.3** editor driven by the assistant (screen control) on a CLI-made project with one robot at (100, 60) | Clicking the robot selects it (Inspector 100/60, Hierarchy highlight, frame); typing 150/90 moves it, title gets `*`, Undo text "Change position of Player"; F5 from the unsaved state → mGBA shows the robot at about (150, 90); Ctrl+Z twice → back to (100, 60) and `*` gone; wheel: two notches 2× → 4× around the mouse; double-click rename to "Hero" updates Hierarchy, Inspector and viewport label; Ctrl+S → `*` gone, status "Saved scenes/Main.scene", file contains "Hero" at [100, 60]; closing without changes asks nothing | **Manually tested** (by the assistant; screenshots inspected), **Emulator verified** (by eye) |
+| 2026-11-30 | **M1.3** acceptance 7 in the editor: `scripts/broken.cpp` with a missing `;`, F5 | Console shows in red `scripts/broken.cpp:3:13: error: expected ';' before '}' token` and "Play stopped: make failed (exit code 2, 1 compiler error)" | **Manually tested** (by the assistant) |
+| 2026-11-30 | **M1.3** acceptance 8, Play-to-mGBA time (from pressing F5 to mGBA started, logged by the editor) | First build of the project 1.91 s; warm (one changed generated file) 1.30 s, of which make 1.28 s. Target < 10 s met | **Measured on Omar's laptop** (one run each) |
+| 2026-11-30 | Git: `core/build/` was missing from commit `2d0e64e` (`.gitignore` rule `build/` matched it) | Fixed with `!/core/**/build/`; checked by building and testing a fresh clone (see next row) | Observed via shell |
+
 ## Known limitations
-- No automatic UI tests: prototype UIs are checked by screenshots and by hand.
+- No automatic UI tests: prototype UIs and the M1.3 editor are checked by screenshots and
+  by hand. Mouse dragging in the editor viewport (M1.3 acceptance 2) could not be done by
+  the assistant's screen control and needs Omar's manual check (procedure above, steps 4–6).
 - Measurements come from one machine and one run per configuration (startup: median of 5).
   The drag CPU numbers varied by about ±3 percentage points between runs.
 - Avast scans every newly built `.exe` on its first launch, so first-run timings are discarded.
