@@ -119,6 +119,7 @@ the scene's backdrop.
 | 2026-11-30 | **M1.2** `tests/integration/test_pipeline.py`, case new_project: `gbe new` → `import robot.png` → `add-sprite Player 100 60` → generate twice (identical SHA-256) → `gbe build` (1,344-byte ROM) → mGBA frame 10 | OAM entry 0 at (100, 60), others hidden; `scripts/notes.txt` unchanged; reconstructed frame equals reference | **Emulator verified** (automated; frame reconstructed from memory) |
 | 2026-11-30 | **M1.2** same test, case hello_sprite (plain `make`) | OAM entry 0 at (100, 60); reconstructed frame equals reference. Negative check: one changed reference pixel makes it fail | **Emulator verified** (automated; frame reconstructed from memory) |
 | 2026-11-30 | **M1.2** `ctest` (both tests) | 2/2 pass | **Automatically tested** |
+| 2026-11-30 | **M1.2** "CLI by hand" steps 1–6 and 8, by Omar (project in `Documents\MyGame`) | Every step printed the expected message; build 3.9 s; mGBA shows the robot at about (100, 60) on black; the missing-sprite error names the scene and the sprite. Step 7 (real GBA) not done | **Manually tested**, **Emulator verified** |
 
 ## Known limitations
 - No automatic UI tests: prototype UIs are checked by screenshots and by hand.
