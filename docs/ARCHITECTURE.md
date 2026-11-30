@@ -284,6 +284,19 @@ with isometric and bitmap profiles in mind but they are not built yet.
     jagged and objects shimmer as they move. Integer steps also keep the runtime's
     world→screen math exact and deterministic. Tile/metatile size is a multiple of 8
     pixels; the pixel editor draws the matching diamond grid.
+  - *Sloped terrain (proposed, Omar 2026-11-30; reference look: Kirby's Dream Course).*
+    Terrain is a grid of cells, each with a **height** and a **shape** from a fixed set
+    (flat, ramp in 4 directions, outer/inner corners, half-step, ...). The shape defines
+    the surface height inside the cell, used by collision ("how high is the ground
+    here?") and by depth sorting. Graphics come from a tileset with one tile group per
+    shape (imported or drawn), baked into BG layers at build time like flat terrain.
+    The S1 spike should include at least one ramp so slopes are tested early.
+  - *Procedural generation (proposed).* Two different things, both planned for every
+    profile: (1) **build-time** generators, user code run on the PC that writes normal
+    scene data (cheap: the result is baked like hand-made scenes); (2) **run-time**
+    generation on the GBA (e.g. random levels each play), which needs runtime modules
+    that build tilemaps and collision at run time, within VRAM/CPU budgets and with the
+    seeded RNG (determinism). (2) comes later and gets its own design record.
 - **Software 3D.** A separate runtime module (Mode 4/5 framebuffer or tile-based
   framebuffer), ARM code in IWRAM for inner loops, fixed-point math shared with core.
 - **Physics.** Separate optional modules (`aabb2d`, `iso25d`), fixed-point, fixed

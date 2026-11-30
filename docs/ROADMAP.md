@@ -22,7 +22,7 @@ Build the devkitPro GBA template and run it in mGBA.
 - **Accept:** `make` in a copy of the template exits 0; the `.gba` opens in mGBA; result recorded.
 - **Result:** exit 0 in 5.3 s, 55,600-byte ROM, "Hello World!" in mGBA 0.10.3 (`docs/TESTING.md`).
 
-### M1.1 — Hand-written "target output"  ✅ (2026-11-29, emulator verified; awaiting Omar's review)
+### M1.1 — Hand-written "target output"  ✅ (2026-11-29 emulator verified; 2026-11-30 real-hardware verified)
 Write by hand the exact C++ we *want* the generator to produce for one sprite, using a
 first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
 - **Accept:** sprite visible in mGBA at (100, 60); OAM entry 0 holds Y=60, X=100
@@ -30,8 +30,8 @@ first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
 - **Why first:** we design the generator's output before writing the generator.
 - **Result:** `samples/hello_sprite` (1,348-byte ROM). Picture checked by screenshot;
   OAM read automatically through mGBA's GDB server (`tests/check_oam.py`), earlier
-  than planned. Omar confirmed in the sprite viewer (2026-11-30). **Real GBA (EZ-Flash
-  IV): white screen**, being diagnosed; must be fixed before M1.2.
+  than planned. Omar confirmed in the sprite viewer and on a real GBA (EZ-Flash IV)
+  on 2026-11-30, after one unexplained white screen on the first try.
 
 ### M1.2 — Headless pipeline (CLI)  ⬜
 `core/model`, `core/assets` (PNG → 4bpp tiles + palette), `core/codegen`, `core/build`, `cli/`.
@@ -84,6 +84,9 @@ Requested by Omar (2026-11-30), details in `docs/ARCHITECTURE.md` section 9:
 - Import iso tile graphics, or draw them in the pixel editor (Phase 3) with an iso grid overlay.
 - Adjustable axonometric projection (isometric, dimetric, ...) with a slider that snaps
   to whole-pixel steps, plus presets (2:1 "pixel-art isometric" default).
+- Sloped terrain (ramps, corners, half-steps) for a smooth, *Kirby's Dream Course*-like
+  look instead of plain blocks; collision and depth sorting must understand slopes.
+- Procedural scene generation for advanced users, in every profile (see ARCHITECTURE section 9).
 
 ## Phase 6 — Multiplayer ⬜ (informed by S2)
 

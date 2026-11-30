@@ -5,10 +5,11 @@ All meaningful changes are recorded here. Newest first.
 ## [Unreleased]
 
 ### 2026-11-30 — M1.1 review
-- Recorded Omar's results: emulator checks pass; real GBA (EZ-Flash IV) shows a white
-  screen (open bug, being diagnosed).
+- Recorded Omar's results: emulator checks pass; on a real GBA (EZ-Flash IV) the first
+  try showed a white screen, the retest of the identical ROM works → M1.1 real-hardware verified.
 - Recorded ideas: adjustable isometric projection with whole-pixel snapping and
-  configurable tile size (Phase 5); embedded mGBA panel (Deferred).
+  configurable tile size, sloped terrain, procedural generation (Phase 5 / ARCHITECTURE
+  section 9); embedded mGBA panel (Deferred).
 
 ### 2026-11-29 — M1.1: first runtime and hand-written "Hello Sprite"
 - Added the first engine runtime: `runtime/include/gbe/` (`types`, `hw`, `core`,

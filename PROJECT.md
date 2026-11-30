@@ -31,8 +31,8 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 | Item | Value |
 |---|---|
 | Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
-| Milestone | M1.1 ✅ (hand-written target output, emulator verified). Next: M1.2 (headless CLI pipeline) |
-| State | M1.1 confirmed by Omar in mGBA; **white screen on real GBA (EZ-Flash IV) being diagnosed** before M1.2 |
+| Milestone | M1.1 ✅ (emulator and real-hardware verified). Next: M1.2 (headless CLI pipeline) |
+| State | Ready to start M1.2 once Omar confirms |
 | Code written | First runtime (`runtime/`: `core`, `sprites`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -85,11 +85,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. Omar reviews M1.1: runs `samples/hello_sprite` in mGBA's sprite viewer and on the
-   real GBA (steps in `samples/hello_sprite/README.md`), reads LEARNING §2c.
-2. M1.2 headless pipeline: generator must reproduce `samples/hello_sprite/generated/`
+1. M1.2 headless pipeline: generator must reproduce `samples/hello_sprite/generated/`
    from `scenes/Main.scene` (confirm with Omar first).
-3. Later, when the real editor starts: carry over Omar's prototype feedback
+2. Later, when the real editor starts: carry over Omar's prototype feedback
    (`docs/EDITOR_FRAMEWORKS.md` section 9): movable central panels, tabs on top,
    colliders drawn in the viewport, asset deletion, save feedback, larger canvas.
 
@@ -101,8 +99,8 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
 
 ## Known bugs
 
-- **hello_sprite shows a white screen on a real GBA (EZ-Flash IV)**, though it works in
-  mGBA. Being diagnosed with test ROMs (`build/hwtest/sd/`, not in Git).
+- One unexplained white screen of hello_sprite on the EZ-Flash IV (first try only; the
+  byte-identical ROM worked on retest). Watch for recurrence.
 - Prototypes: node-graph edits are not undoable (both, by design for now).
 
 ## Testing status
@@ -158,4 +156,7 @@ M1.0 and M1.1 emulator verified (M1.1 OAM check automated); `proto_core` 13/13 t
   (valid); built four test ROMs (original, devkitPro template, padded to 64 KB, with a
   game code) to separate cart/loader causes from code causes. Recorded Omar's ideas:
   adjustable iso projection + tile size (ROADMAP Phase 5, ARCHITECTURE section 9),
-  embedded mGBA panel (ROADMAP Deferred).
+  embedded mGBA panel (ROADMAP Deferred). Retest with fresh power-on: all four test
+  ROMs work on the EZ-Flash IV, including the unchanged one → **M1.1 real-hardware
+  verified**; first white screen unexplained. Recorded sloped iso terrain (Kirby's
+  Dream Course look) and procedural generation (build-time vs run-time).
