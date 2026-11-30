@@ -20,6 +20,10 @@ out/
 # --- Binary prototype dependency, downloaded by prototypes/fetch_deps.ps1 ---
 /prototypes/third_party/SDL3/
 
+# --- Test leftovers: frames saved when an emulator image comparison fails ---
+*.actual.png
+__pycache__/
+
 # --- Per-project caches created by the editor/CLI ---
 .gbe/
 # Dear ImGui saves the panel layout here, in whatever folder the editor runs from

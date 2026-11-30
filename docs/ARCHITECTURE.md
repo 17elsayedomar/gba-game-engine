@@ -135,6 +135,21 @@ MyGame/
 }
 ```
 
+### As implemented in M1.2
+- `gbe new` creates `<Name>.gbeproj`, `assets/`, `scenes/Main.scene`, `scripts/`
+  (with a README), `generated/`, `Makefile`, `main.cpp`, `.gitignore`. `prefabs/` and
+  `data/` come with the features that use them.
+- `.gbeproj` keys: `name`, `romTitle` (1–12 characters `A-Z 0-9 _`, written into the
+  ROM header by `gbafix`), `startScene` (scene ID).
+- Scene keys: as in the example plus `backgroundColor` (`"#RRGGBB"`, the backdrop).
+  Only `profile: "tiled2d"` and `videoMode: 0` are accepted so far.
+- Components: `Transform` (`position` `[x, y]` or `[x, y, z]`, relative to the parent)
+  and `SpriteRenderer` (`sprite` asset ID, `frame` 0, `priority` 0–3, default 1).
+- Sprite `.meta`: `id`, `type: "sprite"`, `bpp: 4`; the PNG is the file next to it.
+- Loading is strict: unknown keys, floats, malformed IDs, duplicate IDs and a missing
+  start scene are errors that name the file. Saving uses canonical JSON (sorted keys,
+  2-space indent, short number arrays on one line, LF, final newline).
+
 ## 5. Component and property metadata *(proposed)*
 
 A **component descriptor** is data describing one component type. Built-in and
@@ -235,6 +250,22 @@ flowchart LR
 - **Export modes:** ROM-only; source export referencing an installed engine SDK;
   self-contained export (runtime copied in, plus `THIRD_PARTY_LICENSES.txt`).
 
+### As implemented in M1.2
+- Pipeline (`core/codegen`): `loadProject` → `lowerProject` (Build IR: OAM entry, tile
+  and palette-bank slots, world positions, used runtime modules) → `emitProject`
+  (templates) → write `generated/`. Files are written only when their content changes;
+  outdated `gen_*` files are deleted; other files in `generated/` cause a warning and
+  are left alone.
+- Output: `gen_assets.{hpp,cpp}`, `gen_scene_<name>.{hpp,cpp}`, `gen_game.{hpp,cpp}`,
+  and `gen_build.mk` (ROM title and `GBE_RUNTIME_MODULES`; the Makefile compiles only
+  those runtime modules, instead of the `gbe_config.hpp` idea above).
+- Templates: `templates/codegen/*.tmpl` and `templates/scaffold/*.tmpl`, embedded into
+  the tools at build time. Rules are in `templates/README.md` (`{{name}}` placeholders,
+  an unknown name is an error, `//~ ` lines become a comment paragraph wrapped at 80
+  columns).
+- Limits checked in lowering: 128 sprites, 16 palette banks, 1024 sprite tiles; sprites
+  outside the screen produce a warning.
+
 ## 7. Asset pipeline *(proposed)*
 
 PNG → decode (lodepng/stb, permissive) → palette extraction or quantization → tile
@@ -315,8 +346,10 @@ with isometric and bitmap profiles in mind but they are not built yet.
 gba-game-engine/
   PROJECT.md  README.md  AGENTS.md  CHANGELOG.md  LICENSE (TBD)
   docs/                      documentation (this file, decisions, ...)
+  CMakeLists.txt  cmake/     host build (tools + tests; GBA builds use make)
   core/                      UI-independent C++ libraries
-    model/ meta/ assets/ codegen/ build/ emu/
+    common/ model/ meta/ assets/ codegen/ build/ emu/   (M1.2 has common, model,
+                             assets, codegen, build; each has include/ and src/)
   cli/                       gbe command-line tool
   editor/                    desktop app (UI only)
   runtime/                   GBA runtime (C++ subset)
@@ -326,7 +359,7 @@ gba-game-engine/
   templates/                 code-generation templates
   third_party/               vendored deps, each with its LICENSE file
   tests/
-    unit/ golden/ rom/ emulator/
+    unit/ integration/ emulator/   (golden files = samples/*/generated/)
   samples/                   demo projects (also regression tests)
   tools/                     helper scripts
 ```

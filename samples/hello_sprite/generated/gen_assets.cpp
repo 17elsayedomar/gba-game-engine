@@ -8,16 +8,18 @@
 
 namespace gen::assets {
 
-// --- Sprite "robot" (assets/robot.png) ----------------------------------------
-// Palette: 16 colors in GBA format (5 bits each of blue, green, red). Index 0 is
-// transparent; indices 1-5 are the image's colors in order of first appearance.
+// --- Sprite "robot" (assets/robot.png) ---------------------------------------
+// Palette: 16 colors in GBA format (5 bits each of blue, green, red). Index 0
+// is transparent; indices 1-5 are the image's colors in order of first
+// appearance.
 const gbe::u16 robot_palette[16] = {
     0x0000, 0x1CFB, 0x1463, 0x7BBC, 0x4A0F, 0x7325, 0x0000, 0x0000,
     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
 };
 
 // Tiles: 8 words per 8x8 tile, one word per row. Each hexadecimal digit is one
-// pixel's palette index, read right to left (the leftmost pixel is the last digit).
+// pixel's palette index, read right to left (the leftmost pixel is the last
+// digit).
 const gbe::u32 robot_tiles[32] = {
     0x10000000, 0x20000000, 0x22220000, 0x44332000, 0x44432000, 0x25542000, 0x25542000, 0x44442000,  // tile 0
     0x00000001, 0x00000002, 0x00002222, 0x00024444, 0x00024444, 0x00024552, 0x00024552, 0x00024444,  // tile 1

@@ -1,9 +1,10 @@
 # =============================================================================
-# Makefile for the hello_sprite sample.
+# Makefile for the hello_sprite project.
 #
 # SCAFFOLDING: the engine creates this file once, if it is missing. After that
 # it belongs to you. Build from the devkitPro MSYS2 shell (it sets DEVKITPRO
-# and DEVKITARM):   make          -> hello_sprite.gba
+# and DEVKITARM), or with "gbe build":
+#                   make          -> hello_sprite.gba
 #                   make clean    -> deletes build/ and the ROM
 #
 # What happens, step by step:
@@ -14,13 +15,18 @@
 # =============================================================================
 
 TARGET      := hello_sprite
-GAME_TITLE  := HELLOSPRITE
 GBE_RUNTIME ?= ../../runtime
 BUILD       := build
 
 ifeq ($(strip $(DEVKITARM)),)
 $(error DEVKITARM is not set. Build from the devkitPro MSYS2 shell)
 endif
+
+# ROM title and the list of engine modules come from the project (generated).
+ifeq ($(wildcard generated/gen_build.mk),)
+$(error generated/gen_build.mk is missing. Run "gbe generate" first)
+endif
+include generated/gen_build.mk
 
 PREFIX  := $(DEVKITARM)/bin/arm-none-eabi-
 CXX     := $(PREFIX)g++
@@ -38,20 +44,17 @@ CXXFLAGS := $(ARCH) -std=c++20 -O2 -Wall -Wextra \
             -I$(GBE_RUNTIME)/include -Igenerated -MMD -MP
 LDFLAGS  := $(ARCH) -specs=gba.specs -Wl,--gc-sections -Wl,-Map,$(BUILD)/$(TARGET).map
 
-# Engine modules used by this game.
-RUNTIME_SOURCES := $(GBE_RUNTIME)/src/core/core.cpp \
-                   $(GBE_RUNTIME)/src/sprites/sprites.cpp
-
 SOURCES := main.cpp $(wildcard generated/*.cpp) $(wildcard scripts/*.cpp)
+GBE_RUNTIME_SOURCES := $(foreach m,$(GBE_RUNTIME_MODULES),$(wildcard $(GBE_RUNTIME)/src/$(m)/*.cpp))
 OBJECTS := $(SOURCES:%.cpp=$(BUILD)/%.o) \
-           $(patsubst $(GBE_RUNTIME)/src/%.cpp,$(BUILD)/runtime/%.o,$(RUNTIME_SOURCES))
+           $(patsubst $(GBE_RUNTIME)/src/%.cpp,$(BUILD)/runtime/%.o,$(GBE_RUNTIME_SOURCES))
 
 .PHONY: all clean
 all: $(TARGET).gba
 
 $(TARGET).gba: $(BUILD)/$(TARGET).elf
 	$(OBJCOPY) -O binary $< $@
-	$(GBAFIX) $@ -t$(GAME_TITLE)
+	$(GBAFIX) $@ -t$(GBE_ROM_TITLE)
 
 $(BUILD)/$(TARGET).elf: $(OBJECTS)
 	$(CXX) $(LDFLAGS) $^ -o $@

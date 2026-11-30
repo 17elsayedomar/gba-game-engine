@@ -20,6 +20,8 @@ void init() {
     scene_main::load();
 }
 
-void vblank() { gbe::sprites::commit(); }
+void vblank() {
+    gbe::sprites::commit();
+}
 
 }  // namespace gen

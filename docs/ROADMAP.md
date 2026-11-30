@@ -33,7 +33,7 @@ first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
   than planned. Omar confirmed in the sprite viewer and on a real GBA (EZ-Flash IV)
   on 2026-11-30, after one unexplained white screen on the first try.
 
-### M1.2 — Headless pipeline (CLI)  ⬜
+### M1.2 — Headless pipeline (CLI)  ✅ (2026-11-30 automatically tested + emulator verified; review pending)
 `core/model`, `core/assets` (PNG → 4bpp tiles + palette), `core/codegen`, `core/build`, `cli/`.
 - **Accept:**
   1. `gbe new MyGame` creates the documented folder layout.
@@ -46,6 +46,13 @@ first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
   8. Emulator test: after N frames, OAM entry 0 = (100, 60) and a screenshot matches the reference image.
   9. A PNG with too many colors produces a clear error naming the file and the color count — no crash.
   10. A file in `scripts/` is byte-identical before and after regeneration.
+- **Result (2026-11-30, waiting for Omar's review):** all 10 criteria pass in automated
+  tests: 1–6, 9, 10 in `gbe_tests` (doctest); 7 and 8 in
+  `tests/integration/test_pipeline.py`. For 8, the "screenshot" is a frame rebuilt from
+  mGBA's memory by our test renderer (mGBA 0.10.3 cannot capture one from the command
+  line), see `docs/TESTING.md`. The generator reproduces `samples/hello_sprite/generated/`,
+  which is now the golden output; it differs from the hand-written M1.1 files only in
+  formatting (80-column comments, one field per line).
 
 ### M1.3 — Minimal editor  ⬜
 Window with Scene viewport, Hierarchy, Inspector, Asset list, Console; Play button.

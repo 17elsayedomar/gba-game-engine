@@ -1,0 +1,10 @@
+{{rule}}
+//~ Palette: 16 colors in GBA format (5 bits each of blue, green, red). Index 0 is transparent; {{palette_note}}
+const gbe::u16 {{ident}}_palette[16] = {
+{{palette_rows}}
+};
+
+//~ Tiles: 8 words per 8x8 tile, one word per row. Each hexadecimal digit is one pixel's palette index, read right to left (the leftmost pixel is the last digit).
+const gbe::u32 {{ident}}_tiles[{{word_count}}] = {
+{{tile_rows}}
+};

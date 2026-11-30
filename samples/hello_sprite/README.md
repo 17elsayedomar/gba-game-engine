@@ -1,23 +1,25 @@
-# hello_sprite — milestone M1.1 "target output"
+# hello_sprite — first sample project (M1.1 target, M1.2 generated)
 
 One 16×16 robot sprite at pixel (100, 60) on a sky-blue background.
 
-This sample is the **answer key for the code generator**. Everything in
-`generated/` was written by hand in exactly the form the generator must produce
-in M1.2 (same file names, banners, comments and order). `scenes/Main.scene` is the
-scene that the generator will read to produce them. Until M1.2 exists, edit both
-together. After M1.2, `generated/` becomes real generator output and must not be
-edited by hand.
+In M1.1 the `generated/` files were written by hand as the answer key for the code
+generator. Since M1.2 they are **real generator output** (`gbe generate`), and they
+are the **golden files**: a unit test regenerates this project and compares every
+byte. Do not edit `generated/` by hand; change the scene, templates or generator and
+run `build\host\bin\Release\gbe.exe generate samples\hello_sprite`.
 
 | Path | Role |
 |---|---|
-| `scenes/Main.scene` | The scene (input to the generator), draft format from `docs/ARCHITECTURE.md` |
-| `assets/robot.png` | Original image (5 colors + transparent) |
-| `generated/gen_assets.*` | Converted tiles and palette (from `tools/png_to_gba_reference.py`) |
+| `hello_sprite.gbeproj` | Project settings: name, ROM title, start scene |
+| `scenes/Main.scene` | The scene (input to the generator) |
+| `assets/robot.png` + `robot.png.meta` | Original image (5 colors + transparent) and its import settings |
+| `generated/gen_assets.*` | Converted tiles and palette |
 | `generated/gen_scene_main.*` | Loads the scene: graphics, sprite 0, display on |
 | `generated/gen_game.*` | Starts engine modules, loads the start scene, per-frame VBlank work |
+| `generated/gen_build.mk` | ROM title and engine modules, read by the Makefile |
 | `main.cpp`, `Makefile` | Scaffolding: created once, then owned by the user |
 | `tests/check_oam.py` | Emulator test: reads the real OAM through mGBA's GDB server |
+| `tests/expected_frame10.png` | Reference frame for `tests/integration/test_pipeline.py` |
 
 The engine code it uses is in `runtime/` (`gbe/core.hpp`, `gbe/sprites.hpp`).
 

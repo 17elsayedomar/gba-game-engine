@@ -1,0 +1,7 @@
+{
+  "format": "gbe.project",
+  "formatVersion": 1,
+  "name": "hello_sprite",
+  "romTitle": "HELLOSPRITE",
+  "startScene": "scn_1a2b3c4d5e6f7081"
+}

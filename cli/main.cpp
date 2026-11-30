@@ -1,0 +1,226 @@
+// =============================================================================
+// gbe — the engine's command-line tool. It uses exactly the same core libraries
+// as the editor will, so everything here also works without any window, for
+// example in automated tests.
+// =============================================================================
+
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "gbe/build/make_runner.hpp"
+#include "gbe/codegen/generate.hpp"
+#include "gbe/codegen/project_ops.hpp"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr int kOk = 0;
+constexpr int kFailed = 1;
+constexpr int kUsage = 2;
+
+const char* kHelp = R"(gbe - GBA Game Engine command-line tool
+
+Usage:
+  gbe new <folder> [--name <name>]
+      Create a new project (scene "Main", Makefile, main.cpp, folders).
+  gbe import <project> <image.png>
+      Import a PNG as a sprite (copied into assets/, plus a .meta file).
+  gbe add-sprite <project> --name <name> --sprite <sprite> --x <x> --y <y>
+                 [--priority <0-3>] [--scene <scene name>]
+      Add an object showing an imported sprite to a scene (default: start scene).
+  gbe generate <project>
+      Check the project and write generated/gen_* files.
+  gbe build <project>
+      generate, then run make with devkitARM to produce the .gba ROM.
+
+<project> is the project folder (the one containing the .gbeproj file).
+)";
+
+void printDiagnostics(const gbe::Diagnostics& diags) { std::cerr << diags.format(); }
+
+// Splits "--key value" options from positional arguments.
+struct Args {
+    std::vector<std::string> positional;
+    std::map<std::string, std::string> options;
+    bool ok = true;
+};
+
+Args parseArgs(int argc, char** argv, int first) {
+    Args args;
+    for (int i = first; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a.rfind("--", 0) == 0) {
+            if (i + 1 >= argc) {
+                std::cerr << "error: " << a << " needs a value\n";
+                args.ok = false;
+                break;
+            }
+            args.options[a.substr(2)] = argv[++i];
+        } else {
+            args.positional.push_back(a);
+        }
+    }
+    return args;
+}
+
+std::optional<int> parseInt(const std::string& text, const std::string& what) {
+    try {
+        size_t used = 0;
+        int value = std::stoi(text, &used);
+        if (used == text.size()) return value;
+    } catch (...) {
+    }
+    std::cerr << "error: " << what << " must be a whole number, got \"" << text << "\"\n";
+    return std::nullopt;
+}
+
+std::string getEnv(const char* name) {
+#ifdef _MSC_VER
+    char* value = nullptr;
+    size_t length = 0;
+    std::string result;
+    if (_dupenv_s(&value, &length, name) == 0 && value) {
+        result = value;
+        std::free(value);
+    }
+    return result;
+#else
+    const char* value = std::getenv(name);
+    return value ? value : "";
+#endif
+}
+
+// The engine's runtime/ folder: $GBE_HOME/runtime, else the first parent folder
+// of gbe.exe that contains runtime/, else the source tree it was built from.
+fs::path findEngineRuntime(const char* argv0) {
+    auto isRuntime = [](const fs::path& p) {
+        std::error_code ec;
+        return fs::is_regular_file(p / "include" / "gbe" / "core.hpp", ec);
+    };
+    if (std::string home = getEnv("GBE_HOME"); !home.empty() && isRuntime(fs::path(home) / "runtime")) {
+        return fs::path(home) / "runtime";
+    }
+    std::error_code ec;
+    for (fs::path dir = fs::absolute(argv0, ec).parent_path(); !dir.empty(); dir = dir.parent_path()) {
+        if (isRuntime(dir / "runtime")) return dir / "runtime";
+        if (dir == dir.parent_path()) break;
+    }
+    return fs::path(GBE_SOURCE_DIR) / "runtime";
+}
+
+bool generate(const fs::path& project) {
+    gbe::Diagnostics diags;
+    auto result = gbe::codegen::generateProject(project, diags);
+    printDiagnostics(diags);
+    if (!result) return false;
+    std::cout << "generated/: " << result->written << " written, " << result->unchanged << " unchanged, "
+              << result->removed << " removed\n";
+    return true;
+}
+
+int commandNew(const Args& args, const char* argv0) {
+    if (args.positional.size() != 1) return kUsage;
+    gbe::Diagnostics diags;
+    std::string name = args.options.count("name") ? args.options.at("name") : "";
+    bool ok = gbe::codegen::createProject(args.positional[0], name, findEngineRuntime(argv0), diags);
+    printDiagnostics(diags);
+    if (!ok) return kFailed;
+    std::cout << "Created project in " << args.positional[0] << "\n";
+    return kOk;
+}
+
+int commandImport(const Args& args) {
+    if (args.positional.size() != 2) return kUsage;
+    gbe::Diagnostics diags;
+    auto meta = gbe::codegen::importSprite(args.positional[0], args.positional[1], diags);
+    printDiagnostics(diags);
+    if (!meta) return kFailed;
+    std::cout << "Imported " << meta->path << " as sprite " << meta->id << "\n";
+    return kOk;
+}
+
+int commandAddSprite(const Args& args) {
+    if (args.positional.size() != 1) return kUsage;
+    for (const char* required : {"name", "sprite", "x", "y"}) {
+        if (!args.options.count(required)) {
+            std::cerr << "error: --" << required << " is required\n";
+            return kUsage;
+        }
+    }
+    gbe::codegen::NewSpriteObject request;
+    request.name = args.options.at("name");
+    request.sprite = args.options.at("sprite");
+    auto x = parseInt(args.options.at("x"), "--x");
+    auto y = parseInt(args.options.at("y"), "--y");
+    auto priority = parseInt(args.options.count("priority") ? args.options.at("priority") : "1", "--priority");
+    if (!x || !y || !priority) return kUsage;
+    request.x = *x;
+    request.y = *y;
+    request.priority = *priority;
+    if (args.options.count("scene")) request.scene = args.options.at("scene");
+
+    gbe::Diagnostics diags;
+    bool ok = gbe::codegen::addSpriteObject(args.positional[0], request, diags);
+    printDiagnostics(diags);
+    if (!ok) return kFailed;
+    std::cout << "Added object \"" << request.name << "\" at (" << request.x << ", " << request.y << ")\n";
+    return kOk;
+}
+
+int commandGenerate(const Args& args) {
+    if (args.positional.size() != 1) return kUsage;
+    return generate(args.positional[0]) ? kOk : kFailed;
+}
+
+int commandBuild(const Args& args) {
+    if (args.positional.size() != 1) return kUsage;
+    const fs::path project = args.positional[0];
+    if (!generate(project)) return kFailed;
+
+    std::string error;
+    auto toolchain = gbe::build::findToolchain(error);
+    if (!toolchain) {
+        std::cerr << "error: " << error << "\n";
+        return kFailed;
+    }
+    auto result = gbe::build::runMake(*toolchain, project, "", [](const std::string& line) { std::cout << line; });
+    if (result.exitCode != 0) {
+        std::cerr << "error: make failed (exit code " << result.exitCode << ")\n";
+        return kFailed;
+    }
+    std::cout << "Build finished in " << result.seconds << " s\n";
+    return kOk;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 2) {
+        std::cout << kHelp;
+        return kUsage;
+    }
+    std::string command = argv[1];
+    if (command == "help" || command == "--help" || command == "-h") {
+        std::cout << kHelp;
+        return kOk;
+    }
+    Args args = parseArgs(argc, argv, 2);
+    if (!args.ok) return kUsage;
+
+    int code = kUsage;
+    if (command == "new") code = commandNew(args, argv[0]);
+    else if (command == "import") code = commandImport(args);
+    else if (command == "add-sprite") code = commandAddSprite(args);
+    else if (command == "generate") code = commandGenerate(args);
+    else if (command == "build") code = commandBuild(args);
+    else std::cerr << "error: unknown command \"" << command << "\"\n";
+
+    if (code == kUsage) std::cerr << "\n" << kHelp;
+    return code;
+}

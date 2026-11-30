@@ -1,0 +1,23 @@
+{{banner}}
+#include "{{header}}"
+
+#include "gen_assets.hpp"
+
+#include "gbe/core.hpp"
+#include "gbe/sprites.hpp"
+
+namespace gen::{{namespace}} {
+
+{{vram_plan}}
+void load() {
+    //~ Scene setting "backgroundColor" {{background_hex}} = GBA color ({{r}}, {{g}}, {{b}}).
+    gbe::set_backdrop_color(gbe::rgb15({{r}}, {{g}}, {{b}}));
+{{sprite_loads}}
+{{objects}}
+{{commit}}
+
+    //~ Video mode {{video_mode}} {{video_text}}. This also ends the white boot screen.
+    gbe::configure_video({.mode = {{video_mode}}, .sprites = {{sprites_on}}});
+}
+
+}  // namespace gen::{{namespace}}

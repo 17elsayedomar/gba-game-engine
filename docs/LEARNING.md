@@ -232,7 +232,63 @@ many finished letters. Our templates say things like "place {{object}} at ({{x}}
 on every computer. No randomness, no dates, no AI. That lets us test the generator
 by comparing its output with a saved "correct answer" file (a **golden file**).
 
-**Where.** `core/codegen/` and `templates/` (not written yet).
+**Where.** `core/codegen/` and `templates/` (since M1.2, see section 4b).
+
+---
+
+## 4b. The pipeline from scene file to ROM (M1.2)
+
+**Problem.** "Read the project, write C++" is too big to do in one step. If the
+same function both *decides* things (which tile number does the robot get?) and
+*prints* text, it becomes hard to read and hard to test.
+
+**Idea.** Split the work into stations, like an assembly line. Each station does
+one job and hands a simple result to the next one:
+
+```
+.gbeproj + .scene + .meta + PNG
+   │ 1. load       core/model      text → C++ structs (strict: typos are errors)
+   │ 2. convert    core/assets     PNG → 4bpp tiles + 16-color palette
+   │ 3. lower      core/codegen    decide everything: OAM entry 0, tiles 0–3,
+   │                               palette bank 0, world position (100, 60)
+   │ 4. emit       core/codegen    print the decisions through templates
+   ▼ 5. write      generated/gen_*  only files whose text changed
+make → ROM
+```
+
+**Analogy.** A restaurant: the waiter takes the order (load), the prep cook cuts
+the vegetables (convert), the chef decides what goes on which plate (lower), and
+the plating station only arranges what it is given (emit). The plating station
+never decides the recipe.
+
+**Proper terms.**
+- **Build IR** (intermediate representation): the chef's finished plan, the result
+  of step 3. A plain struct where every number is already decided
+  (`core/codegen/include/gbe/codegen/build_ir.hpp`).
+- **Lowering**: turning the friendly project ("Player uses robot.png") into that
+  low-level plan ("OAM entry 0, first tile 0, bank 0") (`lowering.cpp`).
+- **Emitter + template**: the printer. `templates/codegen/scene_object.tmpl`
+  contains text with holes such as `{{x}}`; the emitter fills the holes.
+- **Canonical JSON**: a single fixed way to write a file (sorted keys, same
+  spacing, LF line ends). Load then save gives the same bytes, so Git diffs show
+  only real changes.
+- **Golden file**: a saved, checked "correct answer". The test regenerates
+  `samples/hello_sprite` and compares every byte with `generated/`. If you change a
+  template on purpose, you regenerate and review the diff, like updating an answer key.
+
+**How it is tested in the emulator.** The test runs the ROM in mGBA until frame 10,
+reads palette, sprite tiles and OAM out of the emulator's memory, and redraws the
+picture in Python the way the GBA would. That picture is compared pixel by pixel
+with a reference image (`tests/emulator/gba_probe.py`).
+
+**Exercises.**
+1. Open `samples/hello_sprite/scenes/Main.scene`, change `[100, 60]` to `[150, 90]`,
+   run `gbe generate samples\hello_sprite`, and use `git diff` to see which lines
+   in `generated/` changed. (Undo it afterwards with `git checkout -- samples/hello_sprite`.)
+2. Add a word to a `//~` line in `templates/codegen/scene_object.tmpl`, rebuild
+   `gbe`, run `gbe_tests.exe`, and read how the golden test reports the difference.
+   Then undo your change.
+3. Make a PNG with 16 colors and import it with `gbe import`. Read the error.
 
 ---
 

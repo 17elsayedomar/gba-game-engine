@@ -20,7 +20,7 @@ Never report a result that was not actually observed.
 | Golden codegen | generated files vs checked-in expected files | doctest; diff on failure | host |
 | Determinism | generate twice / in two folders → identical hashes | CLI test | host |
 | Build | sample projects build with devkitARM; IWRAM/EWRAM/ROM sizes from map file | CLI + make | host |
-| Emulator | run ROM N frames; read OAM/VRAM/RAM; compare screenshots | mGBA (method TBD, see RESEARCH §4) | host |
+| Emulator | run ROM N frames; read OAM/VRAM/RAM; compare frames rebuilt from memory | mGBA GDB server + `tests/emulator/gba_probe.py` | host |
 | Editor | command layer (undo/redo, edits) headless; UI smoke tests manually | doctest + manual checklist | host |
 | Performance | cycles per system per frame via hardware timers | runtime profiler module + mGBA | emulator |
 | Multiplayer | two/four linked mGBA instances; state-hash comparison | mGBA local link | emulator |
@@ -44,18 +44,58 @@ C:\devkitPro\msys2\usr\bin\bash.exe -lc 'cd "/c/path/to/copy" && make'
 # M1.1: build the hello_sprite sample, then read its OAM from a running mGBA
 C:\devkitPro\msys2\usr\bin\bash.exe -lc 'cd "/c/Users/13135/Documents/gba-game-engine/samples/hello_sprite" && make'
 python samples\hello_sprite\tests\check_oam.py
+
+# M1.2: build the host tools (gbe.exe) and all tests. Use the full CMake path:
+# devkitPro's MSYS2 is first on PATH and its cmake cannot build MSVC projects.
+& "C:\Program Files\CMake\bin\cmake.exe" -S . -B build/host -G "Visual Studio 17 2022" -A x64
+& "C:\Program Files\CMake\bin\cmake.exe" --build build/host --config Release
+# Run everything (unit tests + emulator pipeline test; mGBA windows open briefly)
+& "C:\Program Files\CMake\bin\ctest.exe" --test-dir build/host -C Release --output-on-failure
+# Or separately
+build\host\bin\Release\gbe_tests.exe                  # unit, golden, determinism
+python tests\integration\test_pipeline.py             # CLI end to end + emulator
+python tests\integration\test_pipeline.py --update    # rewrite reference PNGs (inspect them!)
 ```
+
+### Golden files (M1.2)
+`samples/hello_sprite/generated/` is the golden output: the unit test regenerates the
+sample in a temporary copy and compares every file byte for byte. After an
+intentional generator or template change, run `gbe generate samples\hello_sprite`,
+review the diff in Git, and commit it together with the change.
 
 ### Emulator test method (chosen at M1.1)
 mGBA 0.10.3 has no command-line scripting, but `mGBA.exe -g` starts a GDB server on
 port 2345 (`mgba-sdl.exe` ignores `-g`). devkitARM's `arm-none-eabi-gdb` connects,
 stops at a function (here the first `gbe::wait_for_vblank`), and prints memory.
 mGBA accepts only one GDB connection, so the test waits for the port with `netstat`
-instead of test-connecting. Screenshot comparison is not automated yet.
+instead of test-connecting.
+
+Since M1.2 (`tests/emulator/gba_probe.py`): GDB stops at the **Nth** call of
+`gbe::wait_for_vblank` (`ignore` count), i.e. the start of frame N, and dumps palette
+RAM, sprite VRAM, OAM and DISPCNT to files. A small Python renderer rebuilds the
+240×160 frame from that memory and compares it pixel for pixel with a reference PNG.
+**This is not an mGBA screenshot** (mGBA 0.10.3 cannot take one from the command
+line); it shows what the hardware *would* draw from that memory. The renderer only
+supports what M1.2 games use (mode 0, no backgrounds, regular 4bpp sprites, 1D
+mapping) and stops with an error otherwise. The reference PNGs were checked
+independently: every pixel equals `robot.png` reduced to GBA colors at (100, 60) on
+the scene's backdrop.
 
 ## Manual test procedures
 - **Editor prototypes (D-003):** checklist in `prototypes/README.md`, done in both prototypes.
 - **hello_sprite (M1.1), mGBA sprite viewer and real GBA:** `samples/hello_sprite/README.md`.
+- **M1.2 CLI by hand** (PowerShell, repository root, after the host build):
+  1. `$gbe = "$PWD\build\host\bin\Release\gbe.exe"`
+  2. `& $gbe new C:\Users\13135\Documents\MyGame` → prints `Created project in ...`; the folder
+     has `MyGame.gbeproj`, `scenes\Main.scene`, `scripts\`, `generated\`, `Makefile`, `main.cpp`.
+  3. `& $gbe import C:\Users\13135\Documents\MyGame samples\hello_sprite\assets\robot.png`
+     → `assets\robot.png` and `assets\robot.png.meta` exist.
+  4. `& $gbe add-sprite C:\Users\13135\Documents\MyGame --name Player --sprite robot --x 100 --y 60`
+  5. `& $gbe build C:\Users\13135\Documents\MyGame` → make output, then `mygame.gba`.
+  6. Open `mygame.gba` in mGBA: black screen, robot at (100, 60) (sprite viewer: sprite 0).
+  7. Optional: run it on the EZ-Flash IV; expect the same picture.
+  8. Try an error: `& $gbe add-sprite C:\Users\13135\Documents\MyGame --name X --sprite nope --x 0 --y 0`
+     → a clear error naming the missing sprite, exit code 1.
 
 ## Recent results
 | Date | What | Result | Label |
@@ -73,17 +113,27 @@ instead of test-connecting. Screenshot comparison is not automated yet.
 | 2026-11-30 | **M1.1** by Omar: `check_oam.py` on his side, mGBA sprite viewer | Test prints PASS; viewer: sprite 0 at 100, 60, 16×16, tile 0, palette 0, priority 1, enabled; other entries tiny/disabled | **Manually tested**, **Emulator verified** |
 | 2026-11-30 | **M1.1** on a real GBA (EZ-Flash IV), first try | White screen (display stayed in forced blank). ROM header valid (logo, complement checked) | Real hardware: failed once, cause unknown |
 | 2026-11-30 | **M1.1** on a real GBA (EZ-Flash IV), retest with fresh power-on per ROM | All four work: unchanged hello_sprite (byte-identical to the first try), devkitPro template, hello_sprite padded to 64 KB, hello_sprite with game code. So the first failure came from how it was loaded, not from the ROM contents | **Real-hardware verified** |
+| 2026-11-30 | **M1.2** host build (MSVC 2022, `/W4 /permissive-`) of `gbe.exe`, core libraries, tests | Clean build about 56 s, no warnings | Observed via shell |
+| 2026-11-30 | **M1.2** unit tests `gbe_tests` (acceptance 1–6, 9, 10 + strict loading, IDs, wrapping, templates, multi-object/parent/bank lowering, stale-file removal, scaffold = templates) | 26/26 cases, 281/281 assertions pass. Negative check: changing one character in a golden file makes the golden test fail | **Automatically tested** |
+| 2026-11-30 | **M1.2** acceptance 7: plain `make` in `samples/hello_sprite` with the new scaffold Makefile + `gen_build.mk` | Exit 0, no warnings; ROM 1,348 bytes; `check_oam.py` still passes | **Emulator verified** (automated) |
+| 2026-11-30 | **M1.2** `tests/integration/test_pipeline.py`, case new_project: `gbe new` → `import robot.png` → `add-sprite Player 100 60` → generate twice (identical SHA-256) → `gbe build` (1,344-byte ROM) → mGBA frame 10 | OAM entry 0 at (100, 60), others hidden; `scripts/notes.txt` unchanged; reconstructed frame equals reference | **Emulator verified** (automated; frame reconstructed from memory) |
+| 2026-11-30 | **M1.2** same test, case hello_sprite (plain `make`) | OAM entry 0 at (100, 60); reconstructed frame equals reference. Negative check: one changed reference pixel makes it fail | **Emulator verified** (automated; frame reconstructed from memory) |
+| 2026-11-30 | **M1.2** `ctest` (both tests) | 2/2 pass | **Automatically tested** |
 
 ## Known limitations
 - No automatic UI tests: prototype UIs are checked by screenshots and by hand.
 - Measurements come from one machine and one run per configuration (startup: median of 5).
   The drag CPU numbers varied by about ±3 percentage points between runs.
 - Avast scans every newly built `.exe` on its first launch, so first-run timings are discarded.
-- Emulator tests read memory at one moment through GDB; frame-count control and
-  screenshot comparison (M1.2 acceptance 8) are not automated yet. The test opens a
-  visible mGBA window.
-- `tools/png_to_gba_reference.py` has only been checked with `robot.png` (through the
-  ROM); it has no tests of its own. The real converter (M1.2) gets byte-exact tests.
+- Emulator tests open visible mGBA windows and need port 2345 free. The frame image is
+  reconstructed from memory by our renderer, not captured from mGBA, so mGBA's own
+  drawing is not compared. A real captured screenshot is still an open research item.
+- Not run on another machine or OS yet; the "different folder" determinism test runs
+  on this machine only.
+- `tools/png_to_gba_reference.py` has no tests of its own; the C++ converter is tested
+  byte for byte against the same `robot.png` results.
+- The 2nd and later sprites, parents and several palette banks are checked by unit tests
+  on the generated code only, not yet in the emulator.
 - One unexplained white screen on the EZ-Flash IV (same ROM worked on retest). Watch
   for it; if it returns, note exactly how the ROM was copied and started.
 - Real hardware: Omar has a GBA and an EZ-Flash IV.

@@ -31,9 +31,9 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 | Item | Value |
 |---|---|
 | Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
-| Milestone | M1.1 ✅ (emulator and real-hardware verified). Next: M1.2 (headless CLI pipeline) |
-| State | Ready to start M1.2 once Omar confirms |
-| Code written | First runtime (`runtime/`: `core`, `sprites`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
+| Milestone | M1.2 ✅ headless CLI pipeline (all 10 acceptance criteria pass in automated tests). Next: M1.3 (minimal Qt editor) |
+| State | M1.2 waiting for Omar's review; confirm before starting M1.3 |
+| Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
 ### Decisions
@@ -59,7 +59,7 @@ examples are for learning; released samples will use generic original assets.
 | Avast antivirus | Scans each new `.exe` on first launch (slows first run); intercepts HTTPS (Python downloads need a CA bundle that includes the Avast root) |
 | mGBA | 0.10.3 at `C:\Program Files\mGBA` (not on PATH). Upstream latest 0.10.5. `mGBA.exe -g` starts a GDB server (port 2345); `mgba-sdl.exe` ignores `-g`. |
 | Arm GNU Toolchain 15.2 (standalone) | On PATH. Not devkitARM; must not be picked up by our builds. |
-| Git 2.46, CMake 4.3, Python 3.14 | Installed. `gh` (GitHub CLI) not installed. **PATH issue:** the devkitPro installer put `c:\devkitPro\msys2\usr\bin` at the *front* of the system PATH, so plain `git` runs devkitPro's MSYS2 Git 2.49, which can't push here (no `schannel` support). Until fixed, push with `& "C:\Program Files\Git\cmd\git.exe" push`. |
+| Git 2.46, CMake 4.3, Python 3.14 | Installed. `gh` (GitHub CLI) not installed. **PATH issue:** the devkitPro installer put `c:\devkitPro\msys2\usr\bin` at the *front* of the system PATH, so plain `git` runs devkitPro's MSYS2 Git 2.49, which can't push here (no `schannel` support), and plain `cmake` runs MSYS2's CMake, which cannot configure MSVC builds. Until fixed, use full paths: `& "C:\Program Files\Git\cmd\git.exe"`, `& "C:\Program Files\CMake\bin\cmake.exe"`. |
 | MSVC (VS 2022 Build Tools) | Installed (C++ x86/x64 tools). |
 | MSYS2 (`C:\msys64`, mingw64 gcc) | Installed, no `make` package. |
 | .NET | Runtime 7.0.8 only, no SDK. |
@@ -75,8 +75,20 @@ Engine runtime (`runtime/`, namespace `gbe`):
 - Used by `samples/hello_sprite` (M1.1 target output for the generator).
   **Emulator verified** (picture + automated OAM read).
 
-Tools: `tools/png_to_gba_reference.py` (PNG → 4bpp tile/palette C++ arrays; reference
-for the real converter, checked only with `robot.png`).
+Host pipeline (M1.2; build: `docs/TESTING.md` "Commands"):
+- `gbe` CLI: `new`, `import`, `add-sprite`, `generate`, `build`
+  (`build\host\bin\Release\gbe.exe`). Exit codes 0 ok, 1 failed, 2 usage.
+- `core/`: strict project model, PNG → 4bpp converter (≤15 colors + transparency,
+  the 12 OBJ sizes), lowering (Transform with parents, SpriteRenderer; one OAM entry
+  per object, tiles and palette banks per asset), template-based emitter,
+  `generated/` writer (write if changed, remove stale `gen_*`), `make` runner.
+- Scope limits: one scene profile (`tiled2d`), video mode 0, sprites only (no
+  backgrounds, animation, input or scripts yet).
+- **Automatically tested** (26 unit cases) and **Emulator verified** (automated
+  pipeline test with a frame rebuilt from mGBA memory).
+
+Tools: `tools/png_to_gba_reference.py` (PNG → 4bpp tile/palette C++ arrays; the C++
+converter matches it byte for byte on `robot.png`).
 
 Prototypes (throwaway, for D-003), in `prototypes/`:
 - `proto_core`: model, components, undoable commands, PNG import with GBA color
@@ -85,9 +97,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. M1.2 headless pipeline: generator must reproduce `samples/hello_sprite/generated/`
-   from `scenes/Main.scene` (confirm with Omar first).
-2. Later, when the real editor starts: carry over Omar's prototype feedback
+1. Omar reviews M1.2 (try the CLI steps in `docs/TESTING.md`; optionally run the
+   ROM made by `gbe build` on the EZ-Flash IV).
+2. M1.3 minimal Qt editor on top of `core/` (confirm with Omar first). Carry over Omar's prototype feedback
    (`docs/EDITOR_FRAMEWORKS.md` section 9): movable central panels, tabs on top,
    colliders drawn in the viewport, asset deletion, save feedback, larger canvas.
 
@@ -105,7 +117,8 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
 
 ## Testing status
 
-M1.0 and M1.1 emulator verified (M1.1 OAM check automated); `proto_core` 13/13 tests passing; prototype measurements in
+M1.0 and M1.1 emulator verified, M1.1 also real-hardware verified. M1.2: `ctest`
+2/2 (unit 26/26 cases; pipeline + emulator test). `proto_core` 13/13 tests passing; prototype measurements in
 `docs/EDITOR_FRAMEWORKS.md`. Details and labels: `docs/TESTING.md`.
 
 ## Documentation map
@@ -160,3 +173,14 @@ M1.0 and M1.1 emulator verified (M1.1 OAM check automated); `proto_core` 13/13 t
   ROMs work on the EZ-Flash IV, including the unchanged one → **M1.1 real-hardware
   verified**; first white screen unexplained. Recorded sloped iso terrain (Kirby's
   Dream Course look) and procedural generation (build-time vs run-time).
+- **2026-11-30 (later)** — M1.2 (Omar: "Yes, start M1.2"). Built the host side:
+  root CMake build, vendored doctest/nlohmann/stb into `third_party/`, `core/`
+  (common, model, assets, codegen, build), `cli/` (`gbe`), `templates/`. The
+  generator reproduces `samples/hello_sprite/generated/` (formatting-only diffs vs the
+  hand-written M1.1 files, now golden) plus new `gen_build.mk`; sample got a
+  `.gbeproj`, a `.meta` and the scaffold Makefile. Tests: 26 doctest cases;
+  `tests/integration/test_pipeline.py` (new → import → add-sprite → build → mGBA
+  frame 10: OAM (100, 60) + frame rebuilt from memory equals reference PNG, which was
+  checked pixel by pixel against `robot.png`). All 10 acceptance criteria pass.
+  Not done: real screenshot capture, run on another machine, real-GBA run of a
+  `gbe build` ROM.

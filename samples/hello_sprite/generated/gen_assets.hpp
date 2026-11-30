@@ -10,7 +10,7 @@
 
 namespace gen::assets {
 
-// --- Sprite "robot" (assets/robot.png) ----------------------------------------
+// --- Sprite "robot" (assets/robot.png) ---------------------------------------
 // 16x16 pixels = 4 tiles of 8x8, 4 bits per pixel, 5 colors + transparent.
 inline constexpr gbe::u16 kRobotTileCount = 4;
 extern const gbe::u16 robot_palette[16];

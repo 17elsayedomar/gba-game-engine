@@ -11,7 +11,8 @@ namespace gen {
 // Starts the engine modules this game uses, then loads the start scene "Main".
 void init();
 
-// Work that must happen during VBlank, once per frame (copying sprites to the hardware).
+// Work that must happen during VBlank, once per frame (copying sprites to the
+// hardware).
 void vblank();
 
 }  // namespace gen

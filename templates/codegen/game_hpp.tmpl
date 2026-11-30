@@ -1,0 +1,12 @@
+{{banner}}
+#pragma once
+
+namespace gen {
+
+//~ Starts the engine modules this game uses, then loads the start scene "{{start_scene}}".
+void init();
+
+//~ Work that must happen during VBlank, once per frame (copying sprites to the hardware).
+void vblank();
+
+}  // namespace gen

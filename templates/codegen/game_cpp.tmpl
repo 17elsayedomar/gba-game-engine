@@ -1,0 +1,22 @@
+{{banner}}
+#include "gen_game.hpp"
+
+#include "{{start_header}}"
+
+#include "gbe/sprites.hpp"
+
+namespace gen {
+
+void init() {
+    //~ Engine modules used by this game: {{module_list}}.
+{{module_inits}}
+
+    //~ Start scene (project setting "startScene").
+    {{start_namespace}}::load();
+}
+
+void vblank() {
+{{vblank_body}}
+}
+
+}  // namespace gen

@@ -28,6 +28,9 @@ Checked 2026-11-24 via GitHub API / raw license files unless noted.
 | GB Studio (chrismaltby) | Visual engine for original Game Boy | MIT [V]; Electron | **Closest precedent** — study its project format and compiler |
 | pret/pokeemerald etc. | Decompilations | **no license** [V]; contain Nintendo IP | Study algorithms only; never redistribute; ask before cloning (≈200 MB) |
 | awesome-gbadev | Curated resource list | custom disclaimer [V] | Index of further projects |
+| doctest 2.5.3 | Single-header C++ test framework | MIT [V, license file vendored] | **Host unit tests** (`third_party/doctest/`, M1.2) |
+| nlohmann/json 3.12.0 | Single-header JSON for C++ | MIT [V, license file vendored] | **Project/scene file parsing** in `core/` (`third_party/nlohmann/`, M1.2) |
+| stb_image 2.34 | Single-header image loader | MIT or public domain, your choice [V, license file vendored] | **PNG loading** in `core/assets` (`third_party/stb/`, M1.2); PNG only |
 
 ### Licensing notes
 - MIT/ISC/zlib/BSL dependencies linked into a ROM need their notices shipped with the
@@ -107,6 +110,9 @@ Recorded 2026-11-24 so explanations can build on what Omar already knows.
 ## 4. Open research questions
 - Exact mGBA automation path on Windows for tests: Qt `--script` Lua, `mgba-sdl`
   with GDB stub, or linking libmgba into a test harness. [H]
+  *Partly answered (M1.1/M1.2):* `mGBA.exe -g` + `arm-none-eabi-gdb` works for memory
+  reads at a chosen frame [V]; `mgba-sdl.exe` ignores `-g` [V]. Still open: capturing a
+  real screenshot automatically (tests currently rebuild the frame from memory).
 - mGBA local multiplayer: opening extra windows via *File → New multiplayer window*
   links up to 4 instances in one process [K; Omar also recalls this]. Open question: can
   this be scripted/automated for multiplayer regression tests? [H]

@@ -1,0 +1,190 @@
+#include "doctest.h"
+#include "gbe/codegen/generate.hpp"
+#include "gbe/codegen/template.hpp"
+#include "test_helpers.hpp"
+
+using namespace gbe;
+
+namespace {
+
+std::map<std::string, std::string> generateCopy(const fs::path& folder) {
+    test::copyProject(test::sampleDir(), folder);
+    fs::remove_all(folder / "generated");
+    Diagnostics diags;
+    auto result = codegen::generateProject(folder, diags);
+    REQUIRE_MESSAGE(result, diags.format());
+    return test::readTree(folder / "generated");
+}
+
+// Replaces the first occurrence of `from` in a project file.
+void edit(const fs::path& file, const std::string& from, const std::string& to) {
+    std::string text = test::read(file);
+    size_t at = text.find(from);
+    REQUIRE_MESSAGE(at != std::string::npos, from);
+    text.replace(at, from.size(), to);
+    test::write(file, text);
+}
+
+std::string generateErrors(const fs::path& folder) {
+    Diagnostics diags;
+    CHECK_FALSE(codegen::generateProject(folder, diags));
+    return diags.format();
+}
+
+}  // namespace
+
+TEST_CASE("M1.2 acceptance 5: golden files - the sample's generated/ folder is reproduced exactly") {
+    test::TempDir dir;
+    auto generated = generateCopy(dir.path());
+    auto golden = test::readTree(test::sampleDir() / "generated");
+    REQUIRE(generated.size() == golden.size());
+    for (const auto& [name, content] : golden) {
+        INFO("generated/", name, " differs from the checked-in golden file");
+        REQUIRE(generated.count(name));
+        CHECK(generated.at(name) == content);
+    }
+}
+
+TEST_CASE("M1.2 acceptance 4: generating twice, in two different folders, gives identical files") {
+    test::TempDir a, b;
+    fs::path deeper = b.path() / "some other" / "place";
+    auto first = generateCopy(a.path());
+    auto second = generateCopy(deeper);
+    CHECK(first == second);
+
+    // Generating again in place changes nothing and rewrites nothing.
+    Diagnostics diags;
+    auto again = codegen::generateProject(a.path(), diags);
+    REQUIRE(again);
+    CHECK(again->written == 0);
+    CHECK(again->unchanged == static_cast<int>(first.size()));
+    CHECK(test::readTree(a.path() / "generated") == first);
+}
+
+TEST_CASE("M1.2 acceptance 10: files outside generated/ are never touched") {
+    test::TempDir dir;
+    test::copyProject(test::sampleDir(), dir.path());
+    const std::string script = "// my code\nint answer() { return 42; }\n";
+    test::write(dir.path() / "scripts" / "player.cpp", script);
+    test::write(dir.path() / "generated" / "notes.txt", "mine\n");
+    std::string makefile = test::read(dir.path() / "Makefile");
+    std::string mainCpp = test::read(dir.path() / "main.cpp");
+
+    Diagnostics diags;
+    REQUIRE(codegen::generateProject(dir.path(), diags));
+    CHECK(test::read(dir.path() / "scripts" / "player.cpp") == script);
+    CHECK(test::read(dir.path() / "generated" / "notes.txt") == "mine\n");
+    CHECK(test::read(dir.path() / "Makefile") == makefile);
+    CHECK(test::read(dir.path() / "main.cpp") == mainCpp);
+    CHECK(diags.format().find("generated/notes.txt: is not a generated (gen_) file") != std::string::npos);
+}
+
+TEST_CASE("outdated gen_ files are removed") {
+    test::TempDir dir;
+    test::copyProject(test::sampleDir(), dir.path());
+    test::write(dir.path() / "generated" / "gen_scene_old.cpp", "old\n");
+    Diagnostics diags;
+    auto result = codegen::generateProject(dir.path(), diags);
+    REQUIRE(result);
+    CHECK(result->removed == 1);
+    CHECK_FALSE(fs::exists(dir.path() / "generated" / "gen_scene_old.cpp"));
+}
+
+TEST_CASE("scene mistakes are reported with the file and the object") {
+    test::TempDir dir;
+    test::copyProject(test::sampleDir(), dir.path());
+    const fs::path scene = dir.path() / "scenes" / "Main.scene";
+    const std::string original = test::read(scene);
+
+    edit(scene, "\"priority\": 1", "\"priority\": 7");
+    CHECK(generateErrors(dir.path()).find("scenes/Main.scene: \"priority\" of SpriteRenderer of object \"Player\" must be 0-3") !=
+          std::string::npos);
+
+    test::write(scene, original);
+    edit(scene, "ast_9e8d7c6b5a493827", "ast_0000000000000000");
+    CHECK(generateErrors(dir.path()).find("not an imported asset") != std::string::npos);
+
+    test::write(scene, original);
+    edit(scene, "\"type\": \"Transform\"", "\"type\": \"Transfrom\"");
+    std::string errors = generateErrors(dir.path());
+    CHECK(errors.find("unknown component type \"Transfrom\"") != std::string::npos);
+    CHECK(errors.find("needs a Transform") != std::string::npos);
+
+    test::write(scene, original);
+    edit(scene, "\"videoMode\": 0", "\"videoMode\": 3");
+    CHECK(generateErrors(dir.path()).find("video mode 3 is not supported yet") != std::string::npos);
+
+    test::write(scene, original);
+    edit(scene, "\"frame\": 0", "\"frame\": 2");
+    CHECK(generateErrors(dir.path()).find("\"frame\" of SpriteRenderer") != std::string::npos);
+}
+
+TEST_CASE("objects, parents and several sprites get their own entries, tiles and banks") {
+    test::TempDir dir;
+    test::copyProject(test::sampleDir(), dir.path());
+    // A second, 8x8 one-color sprite, and two more objects: a child of Player that
+    // reuses the robot, and one showing the new sprite.
+    test::writePng(dir.path() / "assets" / "dot.png", 8, 8, std::vector<std::uint8_t>(8 * 8 * 4, 255));
+    test::write(dir.path() / "assets" / "dot.png.meta",
+                "{\n  \"bpp\": 4,\n  \"format\": \"gbe.asset\",\n  \"formatVersion\": 1,\n"
+                "  \"id\": \"ast_00000000000000d0\",\n  \"type\": \"sprite\"\n}\n");
+    const std::string extra =
+        ",\n    {\n      \"components\": [\n"
+        "        {\"id\": \"cmp_00000000000000a1\", \"position\": [10, 5], \"type\": \"Transform\"},\n"
+        "        {\"id\": \"cmp_00000000000000a2\", \"sprite\": \"ast_9e8d7c6b5a493827\", \"type\": \"SpriteRenderer\"}\n"
+        "      ],\n      \"id\": \"obj_00000000000000a0\",\n      \"name\": \"Buddy\",\n"
+        "      \"parent\": \"obj_7f3a91c2d4e5b610\"\n    },\n"
+        "    {\n      \"components\": [\n"
+        "        {\"id\": \"cmp_00000000000000b1\", \"position\": [0, 0], \"type\": \"Transform\"},\n"
+        "        {\"id\": \"cmp_00000000000000b2\", \"priority\": 0, \"sprite\": \"ast_00000000000000d0\", \"type\": \"SpriteRenderer\"}\n"
+        "      ],\n      \"id\": \"obj_00000000000000b0\",\n      \"name\": \"Dot\",\n      \"parent\": null\n    }\n  ],";
+    edit(dir.path() / "scenes" / "Main.scene", "\n    }\n  ],", "\n    }" + extra);
+
+    Diagnostics diags;
+    auto project = model::loadProject(dir.path(), diags);
+    REQUIRE_MESSAGE(project, diags.format());
+    auto ir = codegen::lowerProject(*project, diags);
+    REQUIRE_MESSAGE(ir, diags.format());
+
+    REQUIRE(ir->assets.size() == 2);
+    CHECK(ir->assets[0].ident == "dot");  // sorted by path: dot.png before robot.png
+    const codegen::SceneIR& scene = ir->scenes[0];
+    REQUIRE(scene.objects.size() == 3);
+    CHECK(scene.objects[1].x == 110);  // 100 + 10 from the parent
+    CHECK(scene.objects[1].y == 65);
+    CHECK(scene.objects[0].sprite->oamIndex == 0);
+    CHECK(scene.objects[1].sprite->oamIndex == 1);
+    CHECK(scene.objects[2].sprite->oamIndex == 2);
+    REQUIRE(scene.placements.size() == 2);  // the robot is loaded once
+    CHECK(scene.placements[0].firstTile == 0);
+    CHECK(scene.placements[1].firstTile == 4);  // after the robot's 4 tiles
+    CHECK(scene.placements[1].bank == 1);
+    CHECK(ir->modules == std::vector<std::string>{"core", "sprites"});
+
+    auto files = codegen::emitProject(*ir);
+    std::string sceneCpp;
+    for (const auto& f : files)
+        if (f.name == "gen_scene_main.cpp") sceneCpp = f.content;
+    CHECK(sceneCpp.find("//   sprite tile 4           dot") != std::string::npos);
+    std::string unwrapped = sceneCpp;  // join wrapped comment lines back into sentences
+    for (size_t at; (at = unwrapped.find("\n    // ")) != std::string::npos;) unwrapped.replace(at, 8, " ");
+    CHECK(unwrapped.find("relative to its parent \"Player\"; this is the resulting screen position.") !=
+          std::string::npos);
+    for (const auto& f : files) {
+        size_t start = 0;
+        while (start < f.content.size()) {
+            size_t end = f.content.find('\n', start);
+            std::string line = f.content.substr(start, end - start);
+            bool isComment = line.find("//") != std::string::npos && line.find("// tile") == std::string::npos;
+            if (isComment) CHECK_MESSAGE(line.size() <= 80, f.name, ": ", line);
+            start = end + 1;
+        }
+    }
+}
+
+TEST_CASE("the sample's scaffolding matches the templates gbe new uses") {
+    codegen::TemplateVars vars = {
+        {"project_name", "hello_sprite"}, {"target", "hello_sprite"}, {"runtime_path", "../../runtime"}};
+    CHECK(codegen::renderTemplate("scaffold/Makefile.tmpl", vars) == test::read(test::sampleDir() / "Makefile"));
+    CHECK(codegen::renderTemplate("scaffold/main_cpp.tmpl", vars) == test::read(test::sampleDir() / "main.cpp"));
+}

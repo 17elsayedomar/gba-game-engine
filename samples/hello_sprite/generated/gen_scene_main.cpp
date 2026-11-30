@@ -13,7 +13,7 @@
 
 namespace gen::scene_main {
 
-// --- Video memory plan for this scene -----------------------------------------
+// --- Video memory plan for this scene ----------------------------------------
 // Chosen by the build step so that no two sprites share tiles or palette banks:
 //   sprite tiles 0-3        robot
 //   sprite palette bank 0   robot
@@ -27,23 +27,27 @@ void load() {
     gbe::sprites::load_tiles(0, assets::robot_tiles, assets::kRobotTileCount * 8);
     gbe::sprites::load_palette(0, assets::robot_palette, 16);
 
-    // --- GameObject "Player" (scene "Main") -----------------------------------
+    // --- GameObject "Player" (scene "Main") ----------------------------------
     // Starts at pixel (100, 60). The GBA screen is 240x160 pixels, with (0, 0)
     // in the top-left corner.
-    // SpriteRenderer: shows sprite "robot" (16x16) with sprite entry 0, priority 1.
-    gbe::sprites::set(0, {.x = 100,
-                          .y = 60,
-                          .tile = 0,
-                          .palette_bank = 0,
-                          .shape = gbe::sprites::Shape::Square,
-                          .size = 1,
-                          .priority = 1});
+    // SpriteRenderer: shows sprite "robot" (16x16) with sprite entry 0,
+    // priority 1.
+    gbe::sprites::set(0, {
+        .x = 100,
+        .y = 60,
+        .tile = 0,
+        .palette_bank = 0,
+        .shape = gbe::sprites::Shape::Square,
+        .size = 1,
+        .priority = 1,
+    });
 
     // Copy the sprite table now, while the screen is still blank, so the very
     // first visible frame already shows every sprite.
     gbe::sprites::commit();
 
-    // Video mode 0 with the sprite layer on. This also ends the white boot screen.
+    // Video mode 0 with the sprite layer on. This also ends the white boot
+    // screen.
     gbe::configure_video({.mode = 0, .sprites = true});
 }
 

@@ -1,0 +1,221 @@
+#include "gbe/codegen/project_ops.hpp"
+
+#include <cctype>
+
+#include "gbe/assets/sprite_converter.hpp"
+#include "gbe/codegen/generate.hpp"
+#include "gbe/codegen/template.hpp"
+#include "gbe/common/files.hpp"
+#include "gbe/common/ids.hpp"
+#include "gbe/common/text.hpp"
+
+namespace fs = std::filesystem;
+
+namespace gbe::codegen {
+namespace {
+
+bool isValidProjectName(const std::string& name) {
+    if (name.empty() || name.size() > 64) return false;
+    for (char c : name) {
+        bool ok = std::isalnum(static_cast<unsigned char>(c)) || c == ' ' || c == '_' || c == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+bool sameDrive(const fs::path& a, const fs::path& b) {
+    std::string x = a.root_name().generic_string(), y = b.root_name().generic_string();
+    if (x.size() != y.size()) return false;
+    for (size_t i = 0; i < x.size(); ++i) {
+        if (std::tolower(static_cast<unsigned char>(x[i])) != std::tolower(static_cast<unsigned char>(y[i]))) return false;
+    }
+    return true;
+}
+
+// Is `path` inside `folder` (both absolute and normalized)?
+bool isInside(const fs::path& path, const fs::path& folder) {
+    fs::path relative = path.lexically_relative(folder);
+    return !relative.empty() && relative.native()[0] != '.';
+}
+
+bool write(const fs::path& path, const std::string& content, Diagnostics& diags, const fs::path& root) {
+    std::string error;
+    if (writeFileIfChanged(path, content, error) == WriteOutcome::Failed) {
+        diags.error(relativeGenericPath(path, root), error);
+        return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+std::string makeRuntimePath(const fs::path& projectFolder, const fs::path& engineRuntime, Diagnostics& diags) {
+    fs::path project = fs::absolute(projectFolder).lexically_normal();
+    fs::path runtime = fs::absolute(engineRuntime).lexically_normal();
+    std::string result;
+    if (sameDrive(project, runtime)) {
+        result = runtime.lexically_relative(project).generic_string();
+    }
+    if (result.empty()) {
+        // devkitPro's make runs in MSYS2, where drive C: is written /c.
+        std::string drive = runtime.root_name().generic_string();
+        result = drive.size() == 2 && drive[1] == ':'
+                     ? "/" + std::string(1, static_cast<char>(std::tolower(static_cast<unsigned char>(drive[0])))) +
+                           "/" + runtime.relative_path().generic_string()
+                     : runtime.generic_string();
+    }
+    if (result.find(' ') != std::string::npos) {
+        diags.warning("Makefile", "the engine path \"" + result +
+                                      "\" contains a space, which make cannot handle; move the engine or the "
+                                      "project to a folder without spaces");
+    }
+    return result;
+}
+
+bool createProject(const fs::path& folderIn, const std::string& nameIn, const fs::path& engineRuntime,
+                   Diagnostics& diags) {
+    std::error_code ec;
+    const fs::path folder = fs::absolute(folderIn, ec).lexically_normal();
+    const std::string display = folderIn.generic_string();
+    if (fs::exists(folder, ec) && (!fs::is_directory(folder, ec) || !fs::is_empty(folder, ec))) {
+        diags.error(display, "already exists and is not an empty folder");
+        return false;
+    }
+    std::string name = nameIn.empty() ? folder.filename().generic_string() : nameIn;
+    if (!isValidProjectName(name)) {
+        diags.error(display, "project name \"" + name +
+                                 "\" must be 1-64 characters: letters, digits, spaces, _ and - only");
+        return false;
+    }
+    if (!fs::is_regular_file(engineRuntime / "include" / "gbe" / "core.hpp", ec)) {
+        diags.error(engineRuntime.generic_string(), "is not the engine's runtime folder (include/gbe/core.hpp missing)");
+        return false;
+    }
+
+    model::Scene scene;
+    scene.id = newId("scn");
+    scene.name = "Main";
+    scene.backgroundColor = "#000000";
+
+    model::ProjectSettings settings;
+    settings.name = name;
+    settings.romTitle = model::defaultRomTitle(name);
+    settings.startScene = scene.id;
+
+    TemplateVars vars = {{"project_name", name},
+                         {"target", toIdentifier(name)},
+                         {"runtime_path", makeRuntimePath(folder, engineRuntime, diags)}};
+
+    for (const char* sub : {"assets", "scenes", "scripts"}) {
+        fs::create_directories(folder / sub, ec);
+        if (ec) {
+            diags.error(display, std::string("could not create the folder ") + sub);
+            return false;
+        }
+    }
+    bool ok = write(folder / (name + ".gbeproj"), model::serializeProjectSettings(settings), diags, folder) &&
+              write(folder / "scenes" / "Main.scene", model::serializeScene(scene), diags, folder) &&
+              write(folder / "Makefile", renderTemplate("scaffold/Makefile.tmpl", vars), diags, folder) &&
+              write(folder / "main.cpp", renderTemplate("scaffold/main_cpp.tmpl", vars), diags, folder) &&
+              write(folder / ".gitignore", renderTemplate("scaffold/gitignore.tmpl", vars), diags, folder) &&
+              write(folder / "scripts" / "README.md", renderTemplate("scaffold/scripts_readme.tmpl", vars), diags,
+                    folder);
+    if (!ok) return false;
+    return generateProject(folder, diags).has_value();
+}
+
+std::optional<model::AssetMeta> importSprite(const fs::path& projectRoot, const fs::path& imageIn, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return std::nullopt;
+    std::error_code ec;
+    const fs::path image = fs::absolute(imageIn, ec).lexically_normal();
+    const fs::path assetsFolder = (project->root / "assets").lexically_normal();
+    const std::string display = imageIn.generic_string();
+
+    if (!fs::is_regular_file(image, ec)) {
+        diags.error(display, "file not found");
+        return std::nullopt;
+    }
+    // Check the image converts before changing anything.
+    if (!assets::convertSpriteFile(image, display, diags)) return std::nullopt;
+
+    const fs::path destination = isInside(image, assetsFolder) ? image : assetsFolder / image.filename();
+    const std::string rel = relativeGenericPath(destination, project->root);
+    fs::path metaPath = destination;
+    metaPath += ".meta";
+    if (fs::exists(metaPath, ec)) {
+        diags.error(rel, "is already imported (" + relativeGenericPath(metaPath, project->root) + " exists)");
+        return std::nullopt;
+    }
+    if (destination != image) {
+        if (fs::exists(destination, ec)) {
+            std::string error;
+            auto a = readFile(destination, error), b = readFile(image, error);
+            if (!a || !b || *a != *b) {
+                diags.error(rel, "a different file with this name is already in assets/; rename one of them");
+                return std::nullopt;
+            }
+        } else {
+            fs::create_directories(assetsFolder, ec);
+            fs::copy_file(image, destination, ec);
+            if (ec) {
+                diags.error(rel, "could not copy the image into assets/: " + ec.message());
+                return std::nullopt;
+            }
+        }
+    }
+
+    model::AssetMeta meta;
+    meta.id = newId("ast");
+    meta.path = rel;
+    if (!write(metaPath, model::serializeAssetMeta(meta), diags, project->root)) return std::nullopt;
+    return meta;
+}
+
+bool addSpriteObject(const fs::path& projectRoot, const NewSpriteObject& request, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return false;
+
+    const model::Scene* found = nullptr;
+    for (const model::Scene& scene : project->scenes) {
+        bool match = request.scene.empty() ? scene.id == project->settings.startScene : scene.name == request.scene;
+        if (match) found = &scene;
+    }
+    if (!found) {
+        diags.error(project->projectFile, "no scene named \"" + request.scene + "\"");
+        return false;
+    }
+
+    std::vector<const model::AssetMeta*> candidates;
+    for (const model::AssetMeta& asset : project->assets) {
+        bool match = asset.id == request.sprite || asset.path == request.sprite ||
+                     fs::path(asset.path).stem().generic_string() == request.sprite;
+        if (match) candidates.push_back(&asset);
+    }
+    if (candidates.size() != 1) {
+        diags.error(found->path, candidates.empty()
+                                     ? "no imported sprite \"" + request.sprite + "\" (import it with \"gbe import\")"
+                                     : "\"" + request.sprite + "\" matches several sprites; use its path or ID");
+        return false;
+    }
+    if (request.name.empty()) {
+        diags.error(found->path, "the new object needs a name");
+        return false;
+    }
+    if (request.priority < 0 || request.priority > 3) {
+        diags.error(found->path, "priority must be 0-3");
+        return false;
+    }
+
+    model::Scene scene = *found;
+    model::GameObject object;
+    object.id = newId("obj");
+    object.name = request.name;
+    object.components.push_back({"Transform", newId("cmp"), {{"position", {request.x, request.y}}}});
+    object.components.push_back({"SpriteRenderer", newId("cmp"),
+                                 {{"frame", 0}, {"priority", request.priority}, {"sprite", candidates[0]->id}}});
+    scene.objects.push_back(std::move(object));
+    return write(project->root / scene.path, model::serializeScene(scene), diags, project->root);
+}
+
+}  // namespace gbe::codegen

@@ -4,6 +4,28 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-11-30 — M1.2: headless pipeline (`gbe` command line)
+- Added the host build (`CMakeLists.txt`, `cmake/embed_templates.cmake`; MSVC, C++20,
+  `/W4`) and vendored `third_party/` doctest 2.5.3, nlohmann/json 3.12.0, stb_image 2.34
+  (licenses included, recorded in RESEARCH §1).
+- Added UI-independent libraries in `core/`: `common` (diagnostics, canonical JSON,
+  file writing, IDs, comment wrapping), `model` (strict `.gbeproj`/`.scene`/`.meta`
+  load/save), `assets` (PNG → 4bpp tiles + BGR555 palette), `codegen` (lowering to a
+  Build IR, template emitter, `generated/` writer, new/import/add-sprite operations),
+  `build` (finds devkitPro, runs `make`).
+- Added `cli/` (`gbe new | import | add-sprite | generate | build`) and
+  `templates/codegen`, `templates/scaffold` (embedded at build time).
+- `samples/hello_sprite` is now generator output: added `hello_sprite.gbeproj`,
+  `assets/robot.png.meta`, `generated/gen_build.mk`; regenerated `generated/`
+  (formatting-only changes); Makefile replaced by the scaffold template (reads
+  `gen_build.mk`, compiles only the used runtime modules).
+- Added tests: `tests/unit` (26 doctest cases incl. golden, determinism, scripts
+  untouched), `tests/integration/test_pipeline.py` and `tests/emulator/gba_probe.py`
+  (run N frames in mGBA, read OAM, rebuild the frame from memory, compare with a
+  reference PNG); both registered with `ctest`.
+- Docs: TESTING (commands, method, results), ROADMAP M1.2 result, ARCHITECTURE
+  ("as implemented" notes, repo layout), LEARNING §4b, sample README.
+
 ### 2026-11-30 — M1.1 review
 - Recorded Omar's results: emulator checks pass; on a real GBA (EZ-Flash IV) the first
   try showed a white screen, the retest of the identical ROM works → M1.1 real-hardware verified.

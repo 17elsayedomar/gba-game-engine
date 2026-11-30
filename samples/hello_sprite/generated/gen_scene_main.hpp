@@ -8,8 +8,8 @@
 
 namespace gen::scene_main {
 
-// Loads scene "Main": graphics into video memory, objects into the sprite table,
-// then switches the display on.
+// Loads scene "Main": graphics into video memory, objects into the sprite
+// table, then switches the display on.
 void load();
 
 }  // namespace gen::scene_main

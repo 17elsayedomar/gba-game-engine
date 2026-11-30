@@ -1,0 +1,176 @@
+"""End-to-end test of the M1.2 pipeline, using only the `gbe` command line.
+
+Case "new_project" (in a temporary folder outside the repository):
+    gbe new -> gbe import robot.png -> gbe add-sprite Player at (100, 60)
+    -> gbe generate twice (the second run must not change anything) -> gbe build
+    -> run the ROM in mGBA and check the start of frame FRAME.
+Case "hello_sprite": builds samples/hello_sprite with plain `make` (no gbe)
+    and checks it the same way.
+
+The emulator check reads OAM through GDB (sprite 0 must be at (100, 60)) and
+rebuilds the frame from palette/VRAM/OAM memory (see tests/emulator/gba_probe.py:
+this is a reconstruction from emulator memory, not an mGBA screenshot) and
+compares it pixel for pixel with a reference PNG.
+
+Usage (from the repository root, after building the host tools):
+    python tests/integration/test_pipeline.py            # run all cases
+    python tests/integration/test_pipeline.py --update   # rewrite the reference PNGs
+    python tests/integration/test_pipeline.py --keep     # keep the temp project
+Exit code 0 = pass, 1 = fail, 2 = a required tool is missing.
+Overrides: GBE_EXE, MGBA, GBA_GDB, GBE_DEVKITPRO_ROOT.
+"""
+
+import argparse
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(REPO, "tests", "emulator"))
+import gba_probe  # noqa: E402
+
+GBE = os.environ.get("GBE_EXE", os.path.join(REPO, "build", "host", "bin", "Release", "gbe.exe"))
+DEVKITPRO = os.environ.get("GBE_DEVKITPRO_ROOT", r"C:\devkitPro")
+BASH = os.path.join(DEVKITPRO, "msys2", "usr", "bin", "bash.exe")
+ROBOT_PNG = os.path.join(REPO, "samples", "hello_sprite", "assets", "robot.png")
+SAMPLE = os.path.join(REPO, "samples", "hello_sprite")
+FRAME = 10
+EXPECTED_POSITION = (100, 60)
+
+
+class Failure(Exception):
+    pass
+
+
+def run(cmd, cwd=None):
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise Failure(f"command failed ({result.returncode}): {' '.join(cmd)}\n{result.stdout}{result.stderr}")
+    return result.stdout + result.stderr
+
+
+def tree_hash(folder):
+    """SHA-256 over every file name and file content below `folder`."""
+    digest = hashlib.sha256()
+    for root, dirs, files in os.walk(folder):
+        dirs.sort()
+        for name in sorted(files):
+            path = os.path.join(root, name)
+            digest.update(os.path.relpath(path, folder).replace("\\", "/").encode() + b"\0")
+            with open(path, "rb") as f:
+                digest.update(hashlib.sha256(f.read()).digest())
+    return digest.hexdigest()
+
+
+def file_hash(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def check_emulator(rom, elf, reference, update, log):
+    dump = gba_probe.run_and_dump(rom, elf, FRAME)
+    position = gba_probe.sprite_position(dump, 0)
+    if position != EXPECTED_POSITION:
+        raise Failure(f"OAM entry 0 is at {position}, expected {EXPECTED_POSITION}")
+    log(f"ok   frame {FRAME}: OAM entry 0 at {position}")
+    if gba_probe.oam_entry(dump, 1)[0] & 0x0300 != 0x0200:
+        raise Failure("OAM entry 1 should be hidden")
+    log("ok   unused OAM entries are hidden")
+
+    frame = gba_probe.compose_sprite_frame(dump)
+    if update:
+        os.makedirs(os.path.dirname(reference), exist_ok=True)
+        gba_probe.write_png(reference, frame)
+        log(f"note reference written: {os.path.relpath(reference, REPO)} (look at it before committing!)")
+        return
+    if not os.path.exists(reference):
+        raise Failure(f"reference image missing: {reference} (run with --update once)")
+    difference = gba_probe.compare_frames(frame, gba_probe.read_png_rgb(reference))
+    if difference:
+        actual = os.path.splitext(reference)[0] + ".actual.png"
+        gba_probe.write_png(actual, frame)
+        raise Failure(f"frame differs from {os.path.relpath(reference, REPO)}: {difference} "
+                      f"(actual frame saved as {actual})")
+    log(f"ok   reconstructed frame matches {os.path.relpath(reference, REPO)}")
+
+
+def case_new_project(update, keep, log):
+    work = tempfile.mkdtemp(prefix="gbe_pipeline_")
+    try:
+        project = os.path.join(work, "PipeTest")
+        run([GBE, "new", project])
+        run([GBE, "import", project, ROBOT_PNG])
+        run([GBE, "add-sprite", project, "--name", "Player", "--sprite", "robot",
+             "--x", str(EXPECTED_POSITION[0]), "--y", str(EXPECTED_POSITION[1])])
+        log("ok   gbe new / import / add-sprite")
+
+        # A user file in scripts/ must survive generation and building untouched.
+        user_file = os.path.join(project, "scripts", "notes.txt")
+        with open(user_file, "w", encoding="utf-8", newline="\n") as f:
+            f.write("my own notes\n")
+        user_hash = file_hash(user_file)
+
+        generated = os.path.join(project, "generated")
+        run([GBE, "generate", project])
+        first = tree_hash(generated)
+        run([GBE, "generate", project])
+        if tree_hash(generated) != first:
+            raise Failure("generating again changed generated/")
+        log("ok   generating twice gives identical generated/ (SHA-256)")
+
+        run([GBE, "build", project])
+        rom = os.path.join(project, "pipetest.gba")
+        elf = os.path.join(project, "build", "pipetest.elf")
+        if not os.path.exists(rom):
+            raise Failure(f"gbe build did not produce {rom}")
+        log(f"ok   gbe build -> pipetest.gba ({os.path.getsize(rom)} bytes)")
+        if file_hash(user_file) != user_hash:
+            raise Failure("scripts/notes.txt changed")
+        log("ok   scripts/notes.txt unchanged")
+
+        check_emulator(rom, elf, os.path.join(HERE, "expected", "new_project_frame10.png"), update, log)
+    finally:
+        if keep:
+            log(f"note project kept in {work}")
+        else:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def case_hello_sprite(update, keep, log):
+    sample = SAMPLE.replace("\\", "/")
+    msys_path = "/" + sample[0].lower() + sample[2:]
+    run([BASH, "-lc", f'cd "{msys_path}" && make'])
+    log("ok   plain make in samples/hello_sprite")
+    check_emulator(os.path.join(SAMPLE, "hello_sprite.gba"), os.path.join(SAMPLE, "build", "hello_sprite.elf"),
+                   os.path.join(SAMPLE, "tests", "expected_frame10.png"), update, log)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--update", action="store_true", help="rewrite the reference PNGs")
+    parser.add_argument("--keep", action="store_true", help="keep the temporary project folder")
+    options = parser.parse_args()
+
+    missing = [p for p in (GBE, BASH, ROBOT_PNG) if not os.path.exists(p)] + gba_probe.tools_missing()
+    if missing:
+        print("SKIP: missing " + ", ".join(missing))
+        return 2
+
+    failed = 0
+    for name, case in (("new_project", case_new_project), ("hello_sprite", case_hello_sprite)):
+        print(f"--- {name}")
+        try:
+            case(options.update, options.keep, print)
+            print(f"PASS {name}")
+        except (Failure, gba_probe.ProbeError) as error:
+            print(f"FAIL {name}: {error}")
+            failed += 1
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
