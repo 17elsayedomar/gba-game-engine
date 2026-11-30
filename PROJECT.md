@@ -59,7 +59,7 @@ examples are for learning; released samples will use generic original assets.
 | Avast antivirus | Scans each new `.exe` on first launch (slows first run); intercepts HTTPS (Python downloads need a CA bundle that includes the Avast root) |
 | mGBA | 0.10.3 at `C:\Program Files\mGBA` (not on PATH). Upstream latest 0.10.5. |
 | Arm GNU Toolchain 15.2 (standalone) | On PATH. Not devkitARM; must not be picked up by our builds. |
-| Git 2.46, CMake 4.3, Python 3.14 | Installed. `gh` (GitHub CLI) not installed. |
+| Git 2.46, CMake 4.3, Python 3.14 | Installed. `gh` (GitHub CLI) not installed. **PATH issue:** the devkitPro installer put `c:\devkitPro\msys2\usr\bin` at the *front* of the system PATH, so plain `git` runs devkitPro's MSYS2 Git 2.49, which can't push here (no `schannel` support). Until fixed, push with `& "C:\Program Files\Git\cmd\git.exe" push`. |
 | MSVC (VS 2022 Build Tools) | Installed (C++ x86/x64 tools). |
 | MSYS2 (`C:\msys64`, mingw64 gcc) | Installed, no `make` package. |
 | .NET | Runtime 7.0.8 only, no SDK. |
