@@ -1,9 +1,9 @@
 // =============================================================================
 // gbe_editor — the GBA Game Engine editor.
 //
-//   gbe_editor [project folder] [options]
+//   gbe_editor [project folder or .gbeproj file] [options]
 //
-// Without a folder it reopens the last project. Options for automated checks:
+// Without one it reopens the last project. Options for automated checks:
 //   --log <file>          also write every Console message to <file>
 //   --play                press Play once the window is shown
 //   --screenshot <file>   save a picture of the window (after --play: once
@@ -13,7 +13,9 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QPalette>
 #include <QScreen>
 #include <QSettings>
@@ -86,7 +88,16 @@ int main(int argc, char** argv) {
     window.showMaximized();
 
     QString project = parser.positionalArguments().value(0);
-    if (project.isEmpty()) project = QSettings().value("lastProject").toString();
+    if (project.isEmpty()) {
+        // A remembered project may have been moved or deleted since; that is not an error.
+        project = QSettings().value("lastProject").toString();
+        if (!project.isEmpty() && !QFileInfo(project).isDir()) {
+            state.log(LogLevel::Info, "The last project (" + QDir::toNativeSeparators(project) +
+                                          ") no longer exists. Open or create one in the File menu.");
+            QSettings().remove("lastProject");
+            project.clear();
+        }
+    }
     if (!project.isEmpty()) window.openProject(project.toStdWString());
 
     auto takeScreenshot = [&] {

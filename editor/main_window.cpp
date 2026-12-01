@@ -57,6 +57,7 @@ MainWindow::MainWindow(EditorState* state, PlayController* play)
     QTimer::singleShot(0, this, [=, this] {
         resizeDocks({hierarchyDock, inspectorDock}, {240, 300}, Qt::Horizontal);
         resizeDocks({consoleDock, resourcesDock}, {170, 130}, Qt::Vertical);
+        sceneView_->centerOnScreen();  // also when no project is open
     });
     connect(hierarchy, &HierarchyPanel::createRequested, this, &MainWindow::createObject);
     connect(hierarchy, &HierarchyPanel::deleteRequested, this, &MainWindow::deleteSelected);
@@ -176,7 +177,11 @@ void MainWindow::updateTitleAndActions() {
     redoAction_->setToolTip(redoAction_->text().remove('&'));
 }
 
-bool MainWindow::openProject(const std::filesystem::path& root) {
+bool MainWindow::openProject(const std::filesystem::path& folderOrFile) {
+    // Accept the project folder or the .gbeproj file inside it.
+    std::error_code ec;
+    const std::filesystem::path root =
+        std::filesystem::is_regular_file(folderOrFile, ec) ? folderOrFile.parent_path() : folderOrFile;
     if (!maybeSave()) return false;
     if (!state_->openProject(root)) {
         statusBar()->showMessage("Could not open the project, see Console", 5000);
@@ -242,7 +247,7 @@ void MainWindow::newProjectDialog() {
 
 void MainWindow::openProjectDialog() {
     QString file = QFileDialog::getOpenFileName(this, "Open Project", {}, "GBA Game Engine projects (*.gbeproj)");
-    if (!file.isEmpty()) openProject(std::filesystem::path(file.toStdWString()).parent_path());
+    if (!file.isEmpty()) openProject(file.toStdWString());
 }
 
 void MainWindow::createObject() {

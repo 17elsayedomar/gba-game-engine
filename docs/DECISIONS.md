@@ -197,7 +197,7 @@ supersedes it and explain why.
   HUD over an isometric world; that is better modeled as a UI layer than a second profile).
 
 ## D-015 — Editor undo stores whole-scene snapshots, in the UI-independent core
-- **Date:** 2026-11-30 — **Status:** Proposed (implemented in M1.3, awaiting Omar's approval)
+- **Date:** 2026-11-30 — **Status:** Accepted (Omar, 2026-11-30; implemented in M1.3)
 - **Problem:** Undo/redo for editor edits. ARCHITECTURE section 2 proposed one
   `Command` class per kind of edit, each with `apply()` and `revert()`. D-003 listed
   Qt's `QUndoStack` as a benefit.
@@ -211,7 +211,7 @@ supersedes it and explain why.
   3. **Snapshots:** before each edit, the core copies the whole scene. Undo restores the
      copy. A drag is one "session", so its many small moves merge into one undo step.
      Edits that change nothing are skipped (the saved scene text is compared).
-- **Selected (proposed):** 3, in `core/editor` (`gbe::editor::Document`).
+- **Selected:** 3, in `core/editor` (`gbe::editor::Document`).
 - **Reasoning:**
   - Every edit is undoable automatically, with no per-edit undo code to get wrong.
   - Tested without a UI (`tests/unit/test_editor.cpp`).

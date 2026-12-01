@@ -24,7 +24,7 @@ class MainWindow : public QMainWindow {
 public:
     explicit MainWindow(EditorState* state, PlayController* play);
 
-    bool openProject(const std::filesystem::path& root);
+    bool openProject(const std::filesystem::path& folderOrFile);
     SceneView* sceneView() const { return sceneView_; }
 
 protected:

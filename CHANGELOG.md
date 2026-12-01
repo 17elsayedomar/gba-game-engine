@@ -4,6 +4,14 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-11-30 — M1.3 fixes after Omar's first start
+- Editor: a remembered last project that no longer exists gives a short note instead
+  of an error, and is forgotten. The viewport centers the GBA screen even when no
+  project is open. The command-line argument may be the project folder or its
+  `.gbeproj` file.
+- D-015 (snapshot undo) accepted by Omar.
+- TESTING: the CMake configure command is spelled out as one line.
+
 ### 2026-11-30 — M1.3: minimal Qt editor
 - Added `editor/` (`gbe_editor.exe`, Qt 6 Widgets), built when CMake finds Qt
   (`-DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64`):

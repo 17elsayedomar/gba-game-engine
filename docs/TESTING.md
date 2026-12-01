@@ -47,7 +47,9 @@ python samples\hello_sprite\tests\check_oam.py
 
 # M1.2/M1.3: build the host tools (gbe.exe, gbe_editor.exe) and all tests. Use the full
 # CMake path: devkitPro's MSYS2 is first on PATH and its cmake cannot build MSVC projects.
-# CMAKE_PREFIX_PATH tells CMake where Qt is; without it the editor is skipped (CLI still builds).
+# The -DCMAKE_PREFIX_PATH=... part belongs to the first command (it is not a command by
+# itself): it tells CMake where Qt is. Without it the editor is skipped (CLI still builds).
+# Only needed once per build folder; CMake remembers it.
 & "C:\Program Files\CMake\bin\cmake.exe" -S . -B build/host -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 & "C:\Program Files\CMake\bin\cmake.exe" --build build/host --config Release
 # Start the editor (optionally with a project file; otherwise it reopens the last one)
@@ -161,6 +163,7 @@ the scene's backdrop.
 | 2026-11-30 | **M1.3** acceptance 7 in the editor: `scripts/broken.cpp` with a missing `;`, F5 | Console shows in red `scripts/broken.cpp:3:13: error: expected ';' before '}' token` and "Play stopped: make failed (exit code 2, 1 compiler error)" | **Manually tested** (by the assistant) |
 | 2026-11-30 | **M1.3** acceptance 8, Play-to-mGBA time (from pressing F5 to mGBA started, logged by the editor) | First build of the project 1.91 s; warm (one changed generated file) 1.30 s, of which make 1.28 s. Target < 10 s met | **Measured on Omar's laptop** (one run each) |
 | 2026-11-30 | Git: `core/build/` was missing from commit `2d0e64e` (`.gitignore` rule `build/` matched it) | Fixed with `!/core/**/build/`; checked by building and testing a fresh clone (see next row) | Observed via shell |
+| 2026-11-30 | **M1.3** editor start fixes (after Omar's report): start without an argument while the remembered project was deleted; start with a `.gbeproj` file path | Console shows "The last project (...) no longer exists. Open or create one in the File menu." (no red error) and the GBA screen is centered (screenshot inspected); the `.gbeproj` path opens the project | **Manually tested** (by the assistant, screenshot + log) |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations

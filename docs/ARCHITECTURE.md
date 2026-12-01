@@ -63,7 +63,7 @@ The **command layer** sits between the UI and the model: every edit (move object
 add component) goes through one place that records undo/redo, so editor behaviour can be
 tested without a window.
 
-*As implemented in M1.3* (`core/editor`, proposed D-015):
+*As implemented in M1.3* (`core/editor`, D-015):
 - `gbe::editor::Document` owns the open project and its start scene. All edits are
   methods (`createObject`, `moveObject`, `addComponent`, `setComponentField`, ...). Each
   one stores a whole-scene snapshot instead of a per-command `revert()`.

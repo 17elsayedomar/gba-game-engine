@@ -32,7 +32,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 |---|---|
 | Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
 | Milestone | M1.2 ✅ headless CLI pipeline (reviewed by Omar). M1.3 🟨 minimal Qt editor: implemented; all criteria except mouse drag/snap checked |
-| State | M1.3 waiting for Omar's manual test (`docs/TESTING.md` "M1.3 editor by hand") and review; D-015 (snapshot undo) awaiting approval |
+| State | M1.3 waiting for Omar's manual test (`docs/TESTING.md` "M1.3 editor by hand") and review |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -41,7 +41,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
   runtime/generated code/scripts, D-005 JSON project format, D-012 `gen_` file-name
   prefix for generated files, D-013 working name, D-014 one rendering profile per scene,
   **D-003 editor UI = Qt 6 Widgets** (chosen by Omar after testing both prototypes).
-- Proposed: D-015 editor undo by whole-scene snapshots in `core/editor` (implemented in M1.3).
+- Accepted: D-015 editor undo by whole-scene snapshots in `core/editor` (Omar, 2026-11-30).
 - Open: D-009 engine license (not urgent).
 
 ### About Omar (to tailor explanations)
@@ -109,7 +109,7 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
 
 ## Next tasks
 1. Omar runs `docs/TESTING.md` "M1.3 editor by hand" (especially dragging and snap,
-   steps 4–6) and reviews M1.3; decide D-015.
+   steps 4–6) and reviews M1.3.
 2. Fix what his test finds, then plan Phase 2 (basic gameplay: input, scripts,
    animation). Confirm with Omar first.
 3. Later editor items: deleting assets, dropping an asset on the Hierarchy, colliders in
@@ -209,3 +209,7 @@ assistant except mouse drag/snap. `proto_core` 13/13 tests passing; prototype me
   - Found and fixed: `core/build/` had never been committed (`.gitignore`).
   - Not done: mouse drag and snap in the viewport (needs Omar), the New Project and
     Import dialogs, the close prompt with unsaved changes.
+  - Later: Omar approved D-015. His first start of the editor showed a red "is not
+    a folder" error, because the remembered project (the assistant's deleted temp
+    test) was gone, and the GBA screen was not centered. Fixed both, and the editor
+    now also accepts a `.gbeproj` file as its argument.
