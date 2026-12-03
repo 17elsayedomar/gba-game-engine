@@ -31,8 +31,8 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 | Item | Value |
 |---|---|
 | Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
-| Milestone | M1.2 ✅ headless CLI pipeline (reviewed by Omar). M1.3 🟨 minimal Qt editor: implemented; all criteria except mouse drag/snap checked |
-| State | M1.3 waiting for Omar's manual test (`docs/TESTING.md` "M1.3 editor by hand") and review |
+| Milestone | M1.3 ✅ minimal Qt editor (Omar's manual test passed 2026-12-03). Phase 1 complete |
+| State | Waiting for Omar to choose and confirm the next milestone (Phase 2 planning) |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -96,7 +96,7 @@ Editor (M1.3, `build\host\bin\Release\gbe_editor.exe`, Qt 6 Widgets):
 - Build errors in the Console with file and line.
 - Edits go through `core/editor` (`Document`, no Qt; snapshot undo, D-015).
 - **Automatically tested** (editor core); the window was **manually tested** by the
-  assistant, except mouse dragging and snapping.
+  assistant and by Omar (all steps of the M1.3 procedure except the build-error step).
 
 Tools: `tools/png_to_gba_reference.py` (PNG → 4bpp tile/palette C++ arrays; the C++
 converter matches it byte for byte on `robot.png`).
@@ -108,10 +108,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. Omar runs `docs/TESTING.md` "M1.3 editor by hand" (especially dragging and snap,
-   steps 4–6) and reviews M1.3.
-2. Fix what his test finds, then plan Phase 2 (basic gameplay: input, scripts,
-   animation). Confirm with Omar first.
+1. Optional: Omar tries the rewritten step 15 (build error in the Console).
+2. Plan Phase 2 (basic gameplay: input, scripts, animation) with Omar and confirm the
+   first milestone before starting.
 3. Later editor items: deleting assets, dropping an asset on the Hierarchy, colliders in
    the viewport.
 
@@ -213,3 +212,6 @@ assistant except mouse drag/snap. `proto_core` 13/13 tests passing; prototype me
     a folder" error, because the remembered project (the assistant's deleted temp
     test) was gone, and the GBA screen was not centered. Fixed both, and the editor
     now also accepts a `.gbeproj` file as its argument.
+- **2026-12-03** — Omar ran "M1.3 editor by hand" steps 1–14: everything worked,
+  including dragging, snapping and the save prompt. He skipped step 15 (build error)
+  because its instructions were unclear; rewrote it step by step. M1.3 marked done.

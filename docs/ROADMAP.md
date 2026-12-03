@@ -54,7 +54,7 @@ first tiny runtime (`core`: boot, VBlank wait; `sprites`: OAM shadow + commit).
   which is now the golden output; it differs from the hand-written M1.1 files only in
   formatting (80-column comments, one field per line).
 
-### M1.3 — Minimal editor  🟨 (2026-11-30 implemented; drag/snap and Omar's review pending)
+### M1.3 — Minimal editor  ✅ (2026-11-30 automatically tested; 2026-12-03 manually tested by Omar)
 Window with Scene viewport, Hierarchy, Inspector, Asset list, Console; Play button.
 Also includes Omar's prototype feedback A–D: file name and `*` in the title plus a
 "Saved" message; double-click rename; a canvas larger than the GBA screen; wheel zoom in
@@ -77,9 +77,10 @@ whole steps, hand tool and scrollbars. Asset deletion and drag-to-create come la
     - 7: a broken script shows `file:line: error` in red;
     - Inspector moves, undo, rename and save work.
   - 8: Play-to-mGBA takes 1.91 s on the first build and 1.30 s warm.
-  - **Not yet checked:** 2 (dragging with the mouse and grid snapping), and the
-    New Project / Import dialogs in the UI. These need Omar's run of
-    `docs/TESTING.md` "M1.3 editor by hand".
+  - 2026-12-03: Omar ran "M1.3 editor by hand" steps 1–14 (`docs/TESTING.md`), and
+    everything worked. That covers 1 and 2 (dragging and snapping), and the dialogs.
+    He skipped step 15 (the build error, 7), which was unclear and has been rewritten;
+    7 was already checked in the editor by the assistant.
 
 ## Research spikes (hand-written prototypes; can overlap Phase 2)
 - **S1 Isometric depth & occlusion** ⬜ — a few blocks at different heights, one

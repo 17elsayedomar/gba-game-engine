@@ -129,9 +129,20 @@ the scene's backdrop.
       H (Hand Tool) then drag, or middle-button drag → the view pans; scrollbars move.
   14. Close the window with unsaved changes → a Save / Discard / Cancel question. Pick Save;
       reopen the editor → same project, same objects and positions.
-  15. Create `scripts\broken.cpp` in the project containing `int f() { return 1 }`, press F5 →
-      the Console shows a red line `scripts/broken.cpp:1:...: error: expected ';' ...`;
-      double-clicking it opens the file. Delete `broken.cpp` afterwards.
+  15. Build errors (acceptance 7). This makes a C++ file with a deliberate typo, so the
+      build fails on purpose:
+      1. Open Notepad and type exactly this one line (the `;` after `return 1` is missing):
+         `int f() { return 1 }`
+      2. File > Save As. Go to the project's `scripts` folder
+         (`C:\Users\13135\Documents\EdGame\scripts` if you followed step 1). Set "Save as type" to "All files (\*.\*)"
+         and the name to `broken.cpp`. Without "All files", Notepad saves `broken.cpp.txt`,
+         which the build ignores.
+      3. In the editor press F5 → the Console shows a red line starting with
+         `scripts/broken.cpp:1:` and ending with `error: expected ';' before '}' token`, then
+         "Play stopped: make failed ...". mGBA does not start.
+      4. Double-click the red line → `broken.cpp` opens in your default program for `.cpp`
+         files (Windows may ask which one to use).
+      5. Delete `broken.cpp` (in Explorer), press F5 again → the build works again and mGBA starts.
 
 ## Recent results
 | Date | What | Result | Label |
@@ -164,12 +175,12 @@ the scene's backdrop.
 | 2026-11-30 | **M1.3** acceptance 8, Play-to-mGBA time (from pressing F5 to mGBA started, logged by the editor) | First build of the project 1.91 s; warm (one changed generated file) 1.30 s, of which make 1.28 s. Target < 10 s met | **Measured on Omar's laptop** (one run each) |
 | 2026-11-30 | Git: `core/build/` was missing from commit `2d0e64e` (`.gitignore` rule `build/` matched it) | Fixed with `!/core/**/build/`; checked by building and testing a fresh clone (see next row) | Observed via shell |
 | 2026-11-30 | **M1.3** editor start fixes (after Omar's report): start without an argument while the remembered project was deleted; start with a `.gbeproj` file path | Console shows "The last project (...) no longer exists. Open or create one in the File menu." (no red error) and the GBA screen is centered (screenshot inspected); the `.gbeproj` path opens the project | **Manually tested** (by the assistant, screenshot + log) |
+| 2026-12-03 | **M1.3** "M1.3 editor by hand" steps 1–14, by Omar (incl. dragging, 8 px snap, one undo per drag, Play from the unsaved scene, Delete + undo, zoom/hand, save prompt and reopen) | All worked as described. Step 15 (build error) skipped: instructions unclear, now rewritten | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations
 - No automatic UI tests: prototype UIs and the M1.3 editor are checked by screenshots and
-  by hand. Mouse dragging in the editor viewport (M1.3 acceptance 2) could not be done by
-  the assistant's screen control and needs Omar's manual check (procedure above, steps 4–6).
+  by hand (Omar's run, 2026-12-03). A UI change can break something without a test failing.
 - Measurements come from one machine and one run per configuration (startup: median of 5).
   The drag CPU numbers varied by about ±3 percentage points between runs.
 - Avast scans every newly built `.exe` on its first launch, so first-run timings are discarded.
