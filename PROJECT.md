@@ -32,7 +32,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 |---|---|
 | Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
 | Milestone | M1.3 ✅ minimal Qt editor (Omar's manual test passed 2026-12-03). Phase 1 complete |
-| State | Waiting for Omar to choose and confirm the next milestone (Phase 2 planning) |
+| State | M2.1 (buttons, movement, first user script) planned in `docs/ROADMAP.md`; waiting for Omar to confirm it and D-016/D-017 |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -42,6 +42,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
   prefix for generated files, D-013 working name, D-014 one rendering profile per scene,
   **D-003 editor UI = Qt 6 Widgets** (chosen by Omar after testing both prototypes).
 - Accepted: D-015 editor undo by whole-scene snapshots in `core/editor` (Omar, 2026-11-30).
+- Proposed for M2.1: D-016 24.8 fixed-point, D-017 `GBE_PROPERTY` + strict scanner.
 - Open: D-009 engine license (not urgent).
 
 ### About Omar (to tailor explanations)
@@ -109,8 +110,8 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
 
 ## Next tasks
 1. Optional: Omar tries the rewritten step 15 (build error in the Console).
-2. Plan Phase 2 (basic gameplay: input, scripts, animation) with Omar and confirm the
-   first milestone before starting.
+2. Omar confirms the M2.1 plan (ROADMAP) and decisions D-016 (24.8 fixed-point) and
+   D-017 (`GBE_PROPERTY` scanner); then start with the GDB input-injection check.
 3. Later editor items: deleting assets, dropping an asset on the Hierarchy, colliders in
    the viewport.
 
@@ -215,3 +216,5 @@ assistant except mouse drag/snap. `proto_core` 13/13 tests passing; prototype me
 - **2026-12-03** — Omar ran "M1.3 editor by hand" steps 1–14: everything worked,
   including dragging, snapping and the save prompt. He skipped step 15 (build error)
   because its instructions were unclear; rewrote it step by step. M1.3 marked done.
+  Omar chose Phase 2 starting with buttons, movement and a user script. Wrote the
+  M2.1 plan (ROADMAP) and proposed D-016 and D-017. Nothing implemented yet.

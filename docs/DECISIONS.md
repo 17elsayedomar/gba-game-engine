@@ -224,6 +224,54 @@ supersedes it and explain why.
   slow. Then store only the changed parts (diffs), or switch to option 2 for large
   data such as tile painting.
 
+## D-016 — Fixed-point format for game values: 24.8
+- **Date:** 2026-12-03 — **Status:** Proposed (for M2.1)
+- **Problem:** D-008 requires fixed-point math (no floats) for positions and speeds.
+  Which format?
+- **Options:**
+  1. **24.8 in a 32-bit integer.** Steps of 1/256 pixel; range about ±8 million.
+  2. 20.12 (Butano's choice). Finer steps (1/4096), range about ±500,000. Multiplying
+     two values overflows sooner (the product needs 64 bits more often).
+  3. 16.16. Very fine, but the whole part is only ±32,767, and multiplication almost
+     always needs 64-bit math, which is slow on the GBA's CPU.
+- **Selected (proposed):** 1. `gbe::fixed` is a small struct around an `s32`, with
+  `+ - * /` and comparisons, plus `to_int()` for whole pixels (rounding down).
+- **Reasoning:**
+  - 1/256 px is far finer than the screen can show.
+  - Multiplication fits 32 bits for normal game values.
+  - Omar already knows 8.8 from his demos, and LEARNING §5 teaches 24.8.
+- **Saved values:** exact decimal text (`"1.5"`). Text that is not an exact multiple of
+  1/256 (`"0.1"`) is an error that names the closest values (`0.09765625`,
+  `0.1015625`), so the game never differs from what the editor shows.
+- **Revisit if:** a feature needs finer steps (very slow movement, 3D math). Then add
+  a second type for that feature instead of changing this one.
+
+## D-017 — Script values the editor can see: `GBE_PROPERTY` + a strict scanner
+- **Date:** 2026-12-03 — **Status:** Proposed (for M2.1)
+- **Problem:** A script's settings (`speed`) should appear in the Inspector, and the
+  values typed there should end up in the game. The editor must learn which values a
+  C++ script has, without compiling it and without an LLM.
+- **Options:**
+  1. **A macro in the script, read by a small scanner.** `GBE_PROPERTY(type, name,
+     default, help)` compiles to a normal member variable. The scanner reads only
+     these lines with a strict grammar. Simple and deterministic; everything lives in
+     one file. But it is not a real C++ parser: tricks like building the line from
+     other macros are not supported, and that limit is documented.
+  2. A sidecar file (`player_controller.script.json`) listing the values. Easy to read,
+     but every value is written twice (JSON and C++), and the two can drift apart.
+  3. libclang, a real C++ parser. Fully accurate, but a very large dependency (part of
+     the LLVM toolchain), and parsing every script is slow. Too heavy for this laptop and this stage.
+- **Selected (proposed):** 1.
+  - One script per header in `scripts/`. The struct name matches the file name
+    (`PlayerController` ↔ `player_controller.hpp`).
+  - It has a `void update(gbe::Object& self)`.
+  - M2.1 types: `gbe::fixed`, `int`, `bool`.
+  - Errors give file and line.
+- **Reasoning:** Matches ARCHITECTURE section 5. Users write plain C++; the editor
+  only needs a small, testable reader.
+- **Revisit if:** users need computed defaults, inheritance between scripts, or types the
+  grammar can't express. Then consider option 3 as an optional extra.
+
 ## D-013 — Working name
 - **Date:** 2026-11-24 — **Status:** Accepted (temporary)
 - **Selected:** "GBA Game Engine" until a final name is chosen. Code identifiers are

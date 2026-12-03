@@ -93,6 +93,91 @@ whole steps, hand tool and scrollbars. Asset deletion and drag-to-create come la
 User scripts + `GBE_PROPERTY` scanner, input, movement, Inspector-exposed properties,
 basic camera, AABB collision, sample scripts, independent source export.
 
+Split into small milestones like Phase 1. Only M2.1 is planned in detail; the rest
+is a rough order to be planned one at a time:
+- **M2.1** buttons, movement and the first user script (below);
+- **M2.2** more script values (sprite references, whole numbers, links between objects) and
+  showing several frames of a sprite (simple animation);
+- **M2.3** camera and a world larger than the screen;
+- **M2.4** box collision (AABB) between objects;
+- **M2.5** exporting a project as plain source code that builds without the engine
+  installed, plus sample scripts.
+
+### M2.1 — Buttons, movement, first user script  ⬜ (proposed 2026-12-03, waiting for Omar's confirmation)
+**Goal.** In the editor, attach a `PlayerController` script to the robot and press Play;
+in mGBA the D-pad moves the robot. The script's `speed` value appears in the Inspector,
+and changing it there changes the speed in the game, without editing code.
+
+**What the user writes** (a stub the editor creates; the file then belongs to the user):
+```cpp
+// scripts/player_controller.hpp
+struct PlayerController {
+    GBE_PROPERTY(gbe::fixed, speed, "1.5", "Pixels moved per frame while a direction is held")
+    void update(gbe::Object& self);
+};
+// scripts/player_controller.cpp
+void PlayerController::update(gbe::Object& self) {
+    if (gbe::input::held(gbe::Key::Right)) self.x += speed;
+    // ... Left, Up, Down the same way
+}
+```
+
+**Parts:**
+- *Runtime:*
+  - `gbe/fixed.hpp`: 24.8 fixed-point (proposed D-016).
+  - `gbe/input.hpp`: buttons read once per frame; `held`, `pressed` (this frame
+    only) and `released`.
+  - Object positions live in RAM. Each frame the game runs, in a fixed order:
+    input, then scripts in scene order, then sprite positions, then copy at VBlank.
+- *Core:*
+  - A strict scanner reads `GBE_PROPERTY` lines from `scripts/*.hpp` (proposed D-017).
+    M2.1 supports `gbe::fixed`, `int` and `bool`.
+  - A new component type `Script`, with the script name and its saved values.
+    Values are stored as exact text, like `"2.25"`, never as floats.
+  - The generator creates one script instance per object, filled with the saved
+    values, and an update list.
+- *Editor:*
+  - In the Inspector: Add Component > Script, then pick a script or create a new one.
+    The new-script stub is created only if the file does not exist.
+  - The script's values are shown as fields (spin box or checkbox) with the help text
+    as a tooltip.
+  - Changes are undoable. Scripts are re-scanned when the editor regains focus.
+- *CLI:* `gbe new-script <project> <Name>` and `gbe add-script <project> <object> <Name>`.
+- *Main loop:* new projects' `main.cpp` calls `gen::update()` every frame. `main.cpp`
+  belongs to the user, so for older projects the generator never edits it. Instead, the
+  build stops with a clear message showing the one line to add. `samples/hello_sprite`
+  (our own file) is updated by hand.
+- New sample `samples/move_sprite`: also the golden test and the emulator regression
+  test.
+
+**Accept:**
+1. Host unit tests for `gbe::fixed`: add, subtract, multiply, compare, and exact
+   conversion from decimal text (`"1.5"` → 384). Text that 24.8 can't store exactly is
+   an error naming the value (for example `"0.1"`), never silently rounded.
+2. The scanner reads properties: type, name, default and help text. A malformed
+   `GBE_PROPERTY` line is an error with file and line, shown in the Console. Lines
+   without `GBE_PROPERTY` are ignored. Unit tests include bad lines.
+3. Without typing code: create the script from the editor, attach it, set `speed` to
+   2.25, and undo/redo that change. Save and reopen give the same result.
+4. The generated code is deterministic, has template comments that name the script,
+   object and values, and matches the `samples/move_sprite` golden files.
+5. Emulator test with Right held for 30 frames and `speed` 1.5: the sprite moves
+   exactly 45 px. Same test twice gives the same OAM (determinism). The button presses
+   are injected through the GDB stub; nothing test-specific is added to the engine.
+6. A changed value only changes the generated value line (like M1.3 acceptance 6).
+7. A compile error in the user's script shows in the Console with file and line.
+   Removing a property that a scene still sets gives a clear warning, not a crash.
+8. Runtime rules (D-008): no heap, exceptions or floats. The ROM builds without
+   warnings, and the warm Play time stays under 10 s.
+9. Manual (Omar): in mGBA the arrow keys move the robot smoothly. Diagonals work, and
+   speed 1.5 moves visibly in half-pixel steps (1 px, then 2 px, alternating).
+- **Not in M2.1:** screen edges and collision (the script may clamp `x`/`y`
+  itself), animation, camera, other property types, creating objects at runtime.
+- **Risk to check first:** can arm-none-eabi-gdb write the input state while mGBA is
+  paused (acceptance 5)? If not, the fallback is a recorded input sequence ("replay")
+  as a real, documented runtime feature (useful later for D-008 replays). That would be
+  proposed to Omar first, not added silently.
+
 ## Phase 3 — Graphics and level tools ⬜
 Sprite-sheet splitter (grid + connected-region detection with manual correction),
 pixel editor, palette editor, animation, tilesets, tilemaps, asset optimization.

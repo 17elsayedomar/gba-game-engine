@@ -7,6 +7,9 @@ All meaningful changes are recorded here. Newest first.
 ### 2026-12-03 — M1.3 done
 - Recorded Omar's manual editor test (steps 1–14 pass); M1.3 marked done in ROADMAP.
 - TESTING: rewrote step 15 (build error in the Console) as exact sub-steps.
+- Planned M2.1 (buttons, movement, first user script) in ROADMAP, with a rough order
+  for the rest of Phase 2; proposed D-016 (24.8 fixed-point) and D-017
+  (`GBE_PROPERTY` scanner).
 
 ### 2026-11-30 — M1.3 fixes after Omar's first start
 - Editor: a remembered last project that no longer exists gives a short note instead
