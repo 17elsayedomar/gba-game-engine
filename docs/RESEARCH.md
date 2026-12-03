@@ -113,6 +113,12 @@ Recorded 2026-11-24 so explanations can build on what Omar already knows.
   *Partly answered (M1.1/M1.2):* `mGBA.exe -g` + `arm-none-eabi-gdb` works for memory
   reads at a chosen frame [V]; `mgba-sdl.exe` ignores `-g` [V]. Still open: capturing a
   real screenshot automatically (tests currently rebuild the frame from memory).
+  *Input (M2.1 spike, 2026-12-03, mGBA 0.10.3):*
+  - Writing the button register `KEYINPUT` (`0x04000130`) through GDB is ignored: it
+    reads back `0x03ff`. mGBA computes that register from its own key state. [V]
+  - Writing CPU registers (`set $r0 = ...`) and RAM through GDB works. [V]
+  - So tests inject buttons by changing the argument of `gbe::input::update(raw)` at
+    its entry.
 - mGBA local multiplayer: opening extra windows via *File → New multiplayer window*
   links up to 4 instances in one process [K; Omar also recalls this]. Open question: can
   this be scripted/automated for multiplayer regression tests? [H]

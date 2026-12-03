@@ -225,7 +225,7 @@ supersedes it and explain why.
   data such as tile painting.
 
 ## D-016 — Fixed-point format for game values: 24.8
-- **Date:** 2026-12-03 — **Status:** Proposed (for M2.1)
+- **Date:** 2026-12-03 — **Status:** Accepted (Omar, 2026-12-03; for M2.1)
 - **Problem:** D-008 requires fixed-point math (no floats) for positions and speeds.
   Which format?
 - **Options:**
@@ -234,7 +234,7 @@ supersedes it and explain why.
      two values overflows sooner (the product needs 64 bits more often).
   3. 16.16. Very fine, but the whole part is only ±32,767, and multiplication almost
      always needs 64-bit math, which is slow on the GBA's CPU.
-- **Selected (proposed):** 1. `gbe::fixed` is a small struct around an `s32`, with
+- **Selected:** 1. `gbe::fixed` is a small struct around an `s32`, with
   `+ - * /` and comparisons, plus `to_int()` for whole pixels (rounding down).
 - **Reasoning:**
   - 1/256 px is far finer than the screen can show.
@@ -247,7 +247,7 @@ supersedes it and explain why.
   a second type for that feature instead of changing this one.
 
 ## D-017 — Script values the editor can see: `GBE_PROPERTY` + a strict scanner
-- **Date:** 2026-12-03 — **Status:** Proposed (for M2.1)
+- **Date:** 2026-12-03 — **Status:** Accepted (Omar, 2026-12-03; for M2.1)
 - **Problem:** A script's settings (`speed`) should appear in the Inspector, and the
   values typed there should end up in the game. The editor must learn which values a
   C++ script has, without compiling it and without an LLM.
@@ -261,7 +261,8 @@ supersedes it and explain why.
      but every value is written twice (JSON and C++), and the two can drift apart.
   3. libclang, a real C++ parser. Fully accurate, but a very large dependency (part of
      the LLVM toolchain), and parsing every script is slow. Too heavy for this laptop and this stage.
-- **Selected (proposed):** 1.
+- **Selected:** 1. Like a public field in a Unity script: only `GBE_PROPERTY` members
+  appear in the Inspector, and other members stay hidden from the editor.
   - One script per header in `scripts/`. The struct name matches the file name
     (`PlayerController` ↔ `player_controller.hpp`).
   - It has a `void update(gbe::Object& self)`.

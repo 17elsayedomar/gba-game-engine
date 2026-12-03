@@ -103,7 +103,7 @@ is a rough order to be planned one at a time:
 - **M2.5** exporting a project as plain source code that builds without the engine
   installed, plus sample scripts.
 
-### M2.1 — Buttons, movement, first user script  ⬜ (proposed 2026-12-03, waiting for Omar's confirmation)
+### M2.1 — Buttons, movement, first user script  🟨 (confirmed by Omar 2026-12-03; in progress)
 **Goal.** In the editor, attach a `PlayerController` script to the robot and press Play;
 in mGBA the D-pad moves the robot. The script's `speed` value appears in the Inspector,
 and changing it there changes the speed in the game, without editing code.
@@ -173,10 +173,11 @@ void PlayerController::update(gbe::Object& self) {
    speed 1.5 moves visibly in half-pixel steps (1 px, then 2 px, alternating).
 - **Not in M2.1:** screen edges and collision (the script may clamp `x`/`y`
   itself), animation, camera, other property types, creating objects at runtime.
-- **Risk to check first:** can arm-none-eabi-gdb write the input state while mGBA is
-  paused (acceptance 5)? If not, the fallback is a recorded input sequence ("replay")
-  as a real, documented runtime feature (useful later for D-008 replays). That would be
-  proposed to Omar first, not added silently.
+- **Risk checked first (2026-12-03):** can arm-none-eabi-gdb inject buttons while
+  mGBA is paused (acceptance 5)? Writing the button register is ignored, but writing
+  CPU registers and RAM works. The runtime therefore reads the register in one place
+  and passes the value to `gbe::input::update(raw)`, and the test changes that
+  argument. No replay fallback needed.
 
 ## Phase 3 — Graphics and level tools ⬜
 Sprite-sheet splitter (grid + connected-region detection with manual correction),

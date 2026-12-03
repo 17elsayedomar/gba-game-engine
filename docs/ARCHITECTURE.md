@@ -208,7 +208,7 @@ struct PlayerController {
 
 The scanner only accepts `GBE_PROPERTY(...)` lines with a strict grammar and reports
 clear errors otherwise. Alternative (sidecar `.script.json`) and heavyweight option
-(libclang) are recorded in `DECISIONS.md` (D-017, proposed for M2.1).
+(libclang) are recorded in `DECISIONS.md` (D-017).
 
 ### Runtime representation (no runtime reflection)
 
