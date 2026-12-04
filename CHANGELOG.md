@@ -4,6 +4,15 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-03 — M2.1 (part 2): editor support for scripts
+- `core/editor` Document: `availableScripts`, `createScript`, `addScript` and
+  `setScriptValue` (parses the value like the generator and checks it; one undo step).
+- Inspector: Add Component > Script (existing scripts or New Script...), value fields
+  for `fixed`, `int` and `bool`, and a red label when the script file is missing.
+- Tests: `tests/unit/test_editor_scripts.cpp` (7 cases); `gbe_tests` 54 cases, 1,335
+  assertions pass.
+- Not yet: GUI check of the Inspector fields, CLI commands, golden files for the sample.
+
 ### 2026-12-03 — M2.1 (part 1): buttons, fixed-point, scripts in the generator
 - Runtime: `gbe::fixed` (24.8, D-016), `gbe::input` (held/pressed/released from
   KEYINPUT, read once per frame), `gbe/script.hpp` with `GBE_PROPERTY` (D-017),

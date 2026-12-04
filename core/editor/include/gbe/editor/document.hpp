@@ -31,6 +31,7 @@
 #include "gbe/codegen/generate.hpp"
 #include "gbe/common/diagnostics.hpp"
 #include "gbe/model/project.hpp"
+#include "gbe/scripts/scripts.hpp"
 
 namespace gbe::editor {
 
@@ -88,6 +89,20 @@ public:
     // Sets one field of a component, e.g. "priority" = 2 or "sprite" = "ast_...".
     bool setComponentField(const std::string& objectId, const std::string& componentId, const std::string& key,
                            const nlohmann::json& value, int session);
+
+    // --- Scripts (D-017). Scripts are read from scripts/ each time they are asked for. ---
+    std::vector<scripts::ScriptInfo> availableScripts(Diagnostics& diags) const;
+    // Creates scripts/<name>.hpp and .cpp from the starter templates. Never overwrites
+    // (the files belong to the user). Like an import, it is not an undo step.
+    bool createScript(const std::string& name, Diagnostics& diags);
+    // Adds a Script component that runs `script` (a name from availableScripts()) to the object.
+    // Its values start at the script's defaults.
+    bool addScript(const std::string& objectId, const std::string& script, Diagnostics& diags);
+    // Sets one GBE_PROPERTY value of a Script component. `text` is what the user typed
+    // ("2.25", "3", "true"). Invalid text, or a value the type cannot hold exactly, is
+    // rejected with a message and nothing changes.
+    bool setScriptValue(const std::string& objectId, const std::string& componentId, const std::string& property,
+                        const std::string& text, int session, Diagnostics& diags);
 
     // --- Undo / redo ---
     bool canUndo() const { return !undo_.empty(); }
@@ -150,3 +165,4 @@ private:
 };
 
 }  // namespace gbe::editor
+

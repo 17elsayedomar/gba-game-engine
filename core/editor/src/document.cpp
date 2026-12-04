@@ -8,6 +8,7 @@
 #include "gbe/common/files.hpp"
 #include "gbe/common/ids.hpp"
 #include "gbe/common/text.hpp"
+#include "gbe/property_text.hpp"
 
 namespace fs = std::filesystem;
 
@@ -363,4 +364,110 @@ std::optional<fs::path> Document::romPath() const {
     return std::nullopt;
 }
 
+// =============================================================================
+// Scripts (D-017)
+// =============================================================================
+
+std::vector<scripts::ScriptInfo> Document::availableScripts(Diagnostics& diags) const {
+    return scripts::scanProject(project_.root, diags);
+}
+
+bool Document::createScript(const std::string& name, Diagnostics& diags) {
+    return codegen::createScript(project_.root, name, diags);
+}
+
+bool Document::addScript(const std::string& objectId, const std::string& script, Diagnostics& diags) {
+    const model::GameObject* object = findObject(scene(), objectId);
+    if (!object) return false;
+    const std::string where = "object \"" + object->name + "\"";
+    Diagnostics scan;
+    bool known = false;
+    for (const scripts::ScriptInfo& info : availableScripts(scan)) known = known || info.name == script;
+    if (!known) {
+        diags.error("scripts", "no script \"" + script + "\" in scripts/ (create it first)");
+        return false;
+    }
+    for (const model::Component& c : object->components) {
+        if (c.type == "Script" && c.fields.value("script", "") == script) {
+            diags.error(scene().path, where + " already runs " + script);
+            return false;
+        }
+    }
+    model::Component component{"Script", newId("cmp"), nlohmann::json::object()};
+    component.fields = {{"script", script}, {"properties", nlohmann::json::object()}};
+    return edit("Add " + script + " to " + object->name, "", 0, [&](model::Scene& s) {
+        findMutable(s, objectId)->components.push_back(component);
+        return true;
+    });
+}
+
+bool Document::setScriptValue(const std::string& objectId, const std::string& componentId, const std::string& property,
+                              const std::string& text, int session, Diagnostics& diags) {
+    const model::GameObject* object = findObject(scene(), objectId);
+    if (!object) return false;
+    const model::Component* component = nullptr;
+    for (const model::Component& c : object->components) {
+        if (c.id == componentId) component = &c;
+    }
+    if (!component || component->type != "Script") return false;
+
+    const std::string scriptName = component->fields.value("script", "");
+    const std::string where = "\"" + property + "\" of " + scriptName + " on " + object->name;
+    Diagnostics scan;
+    const scripts::ScriptInfo* info = nullptr;
+    std::vector<scripts::ScriptInfo> all = availableScripts(scan);
+    for (const scripts::ScriptInfo& s : all) {
+        if (s.name == scriptName) info = &s;
+    }
+    if (!info) {
+        diags.error("scripts", "the script file for " + scriptName + " is missing (scripts/" +
+                                   scripts::fileStemFor(scriptName) + ".hpp)");
+        return false;
+    }
+    const scripts::Property* prop = info->findProperty(property);
+    if (!prop) {
+        diags.error(info->header, "no GBE_PROPERTY named \"" + property + "\"");
+        return false;
+    }
+
+    // Turn the typed text into the value stored in the scene, exactly as the file
+    // format writes it (fixed = exact decimal text, int = number, bool = true/false).
+    nlohmann::json value;
+    if (prop->type == scripts::PropertyType::Fixed) {
+        std::string problem;
+        auto raw = scripts::parseFixedText(text, problem);
+        if (!raw) {
+            diags.error(where, problem);
+            return false;
+        }
+        value = scripts::fixedText(*raw);
+    } else if (prop->type == scripts::PropertyType::Int) {
+        s32 number = 0;
+        if (property_text::parse_int(text.c_str(), number) != property_text::Result::Ok) {
+            diags.error(where, "\"" + text + "\" is not a whole number");
+            return false;
+        }
+        value = number;
+    } else {
+        bool flag = false;
+        if (property_text::parse_bool(text.c_str(), flag) != property_text::Result::Ok) {
+            diags.error(where, "\"" + text + "\" is not true or false");
+            return false;
+        }
+        value = flag;
+    }
+    // The same check the generator makes (range, and that it can be written as code).
+    std::string shown;
+    if (!scripts::valueExpression(*prop, value, info->header, where, shown, diags)) return false;
+
+    return edit("Change " + property + " of " + object->name, "script " + componentId + " " + property, session,
+                [&](model::Scene& s) {
+                    model::Component* c = findMutableComponent(*findMutable(s, objectId), componentId);
+                    if (!c) return false;
+                    c->fields["properties"][property] = value;
+                    return true;
+                });
+}
+
 }  // namespace gbe::editor
+

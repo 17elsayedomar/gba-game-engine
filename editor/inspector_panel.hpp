@@ -11,6 +11,7 @@
 #include <QWidget>
 
 #include <string>
+#include <vector>
 
 class EditorState;
 class QFormLayout;
@@ -18,6 +19,7 @@ class QLabel;
 class QLineEdit;
 class QSpinBox;
 class QComboBox;
+class QCheckBox;
 class QVBoxLayout;
 
 class InspectorPanel : public QWidget {
@@ -29,6 +31,8 @@ private:
     void refresh();
     void rebuild();
     void updateValues();
+    void addScriptFields(QFormLayout* form, const std::string& objectId, const std::string& componentId,
+                         const std::string& scriptName);
     int session();  // one undo step per field edit (typing, arrows or wheel)
 
     EditorState* state_;
@@ -44,4 +48,16 @@ private:
     QLabel* screenPos_ = nullptr;
     QComboBox* sprite_ = nullptr;
     QSpinBox* priority_ = nullptr;
+
+    // Value fields of Script components; kept up to date by updateValues().
+    enum class ValueKind { Fixed, Int, Bool };
+    struct ScriptField {
+        QWidget* widget;
+        ValueKind kind;
+        std::string objectId;
+        std::string componentId;
+        std::string property;
+        std::string defaultText;  // the GBE_PROPERTY default, as written in the script
+    };
+    std::vector<ScriptField> scriptFields_;
 };

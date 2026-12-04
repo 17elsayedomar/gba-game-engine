@@ -1,7 +1,12 @@
 #include "inspector_panel.hpp"
 
+#include <limits>
+#include <optional>
+
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
+#include <QInputDialog>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -14,6 +19,7 @@
 #include <QVBoxLayout>
 
 #include "editor_state.hpp"
+#include "gbe/scripts/scripts.hpp"
 
 using gbe::editor::Document;
 
@@ -86,6 +92,7 @@ void InspectorPanel::rebuild() {
     x_ = y_ = priority_ = nullptr;
     screenPos_ = nullptr;
     sprite_ = nullptr;
+    scriptFields_.clear();
     session_ = 0;
     auto* column = new QVBoxLayout(content_);
     column->setContentsMargins(0, 0, 0, 0);
@@ -177,6 +184,8 @@ void InspectorPanel::rebuild() {
                 });
             });
             connect(priority_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
+        } else if (component.type == "Script") {
+            addScriptFields(form, objectId, componentId, component.fields.value("script", std::string()));
         } else {
             form->addRow(new QLabel("This component type is not supported by the editor yet."));
         }
@@ -198,6 +207,26 @@ void InspectorPanel::rebuild() {
             });
         });
     }
+    // Scripts: the ones in scripts/, then "New Script..." (creates the starter files).
+    QMenu* scriptMenu = menu->addMenu("Script");
+    gbe::Diagnostics scanDiags;
+    for (const auto& info : state_->document().availableScripts(scanDiags)) {
+        scriptMenu->addAction(QString::fromStdString(info.name), this, [this, objectId, name = info.name] {
+            state_->apply([&](Document& doc, gbe::Diagnostics& diags) { return doc.addScript(objectId, name, diags); });
+        });
+    }
+    if (!scriptMenu->isEmpty()) scriptMenu->addSeparator();
+    scriptMenu->addAction("New Script...", this, [this, objectId] {
+        bool ok = false;
+        const QString typed = QInputDialog::getText(this, "New Script",
+                                                    "Name of the script (like PlayerController):",
+                                                    QLineEdit::Normal, "", &ok);
+        if (!ok) return;
+        const std::string name = typed.trimmed().toStdString();
+        state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+            return doc.createScript(name, diags) && doc.addScript(objectId, name, diags);
+        });
+    });
     add->setMenu(menu);
     column->addWidget(add, 0, Qt::AlignLeft);
     column->addStretch();
@@ -227,4 +256,81 @@ void InspectorPanel::updateValues() {
         auto priority = renderer->fields.find("priority");
         if (priority != renderer->fields.end() && priority->is_number_integer()) setIfDifferent(priority_, priority->get<int>());
     }
+    // Script values: show the stored value (or the default). A field the user is
+    // typing in keeps its text until it is done.
+    for (const ScriptField& field : scriptFields_) {
+        const auto* o = gbe::editor::findObject(scene, field.objectId);
+        if (!o) continue;
+        const gbe::model::Component* component = nullptr;
+        for (const auto& c : o->components) {
+            if (c.id == field.componentId) component = &c;
+        }
+        if (!component) continue;
+        // The stored value, or the script's default when the scene has none.
+        const nlohmann::json properties = component->fields.value("properties", nlohmann::json::object());
+        nlohmann::json fallback = field.defaultText;  // fixed-point text
+        if (field.kind == ValueKind::Int) fallback = std::stoi(field.defaultText);
+        if (field.kind == ValueKind::Bool) fallback = field.defaultText == "true";
+        const nlohmann::json value = properties.contains(field.property) ? properties[field.property] : fallback;
+        if (auto* edit = qobject_cast<QLineEdit*>(field.widget)) {
+            if (edit->hasFocus()) continue;
+            QSignalBlocker block(edit);
+            edit->setText(QString::fromStdString(value.is_string() ? value.get<std::string>() : value.dump()));
+        } else if (auto* spin = qobject_cast<QSpinBox*>(field.widget)) {
+            if (value.is_number_integer()) setIfDifferent(spin, value.get<int>());
+        } else if (auto* check = qobject_cast<QCheckBox*>(field.widget)) {
+            QSignalBlocker block(check);
+            check->setChecked(value.is_boolean() && value.get<bool>());
+        }
+    }
+}
+
+// The GBE_PROPERTY fields of one Script component, read from scripts/ (D-017).
+// Values are written through the Document, so each change can be undone; a
+// refused value is shown in the Console and the field goes back to the stored value.
+void InspectorPanel::addScriptFields(QFormLayout* form, const std::string& objectId, const std::string& componentId,
+                                     const std::string& scriptName) {
+    gbe::Diagnostics scan;
+    std::optional<gbe::scripts::ScriptInfo> info;
+    for (const auto& s : state_->document().availableScripts(scan)) {
+        if (s.name == scriptName) info = s;
+    }
+    if (!info) {
+        auto* missing = new QLabel("Script file missing: scripts/" +
+                                   QString::fromStdString(gbe::scripts::fileStemFor(scriptName)) + ".hpp");
+        missing->setWordWrap(true);
+        missing->setStyleSheet("color: #e06060;");
+        form->addRow(missing);
+        return;
+    }
+    for (const gbe::scripts::Property& prop : info->properties) {
+        const std::string property = prop.name;
+        auto setValue = [this, objectId, componentId, property](const std::string& text) {
+            state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                return doc.setScriptValue(objectId, componentId, property, text, 0, diags);
+            });
+            updateValues();  // a refused value goes back to what is stored
+        };
+        QWidget* widget = nullptr;
+        ValueKind kind = ValueKind::Fixed;
+        if (prop.type == gbe::scripts::PropertyType::Fixed) {
+            auto* edit = new QLineEdit;
+            connect(edit, &QLineEdit::editingFinished, this, [edit, setValue] { setValue(edit->text().trimmed().toStdString()); });
+            widget = edit;
+        } else if (prop.type == gbe::scripts::PropertyType::Int) {
+            auto* spin = makeSpin(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+            connect(spin, &QSpinBox::valueChanged, this, [setValue](int v) { setValue(std::to_string(v)); });
+            widget = spin;
+            kind = ValueKind::Int;
+        } else {
+            auto* check = new QCheckBox;
+            connect(check, &QCheckBox::toggled, this, [setValue](bool on) { setValue(on ? "true" : "false"); });
+            widget = check;
+            kind = ValueKind::Bool;
+        }
+        widget->setToolTip(QString::fromStdString(prop.help));
+        form->addRow(QString::fromStdString(prop.name), widget);
+        scriptFields_.push_back({widget, kind, objectId, componentId, property, prop.defaultText});
+    }
+    updateValues();
 }
