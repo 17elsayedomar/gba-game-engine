@@ -36,6 +36,13 @@ void set(int index, const Sprite& s) {
         static_cast<u16>((s.tile & 0x3FF) | ((s.priority & 3) << 10) | ((s.palette_bank & 15) << 12));
 }
 
+void set_position(int index, int x, int y) {
+    if (index < 0 || index >= kCount) return;
+    // Replace only the position bits; shape, size, "hide" and the tile stay.
+    shadow[index].attr0 = static_cast<u16>((shadow[index].attr0 & ~0xFF) | (y & 0xFF));
+    shadow[index].attr1 = static_cast<u16>((shadow[index].attr1 & ~0x1FF) | (x & 0x1FF));
+}
+
 void hide(int index) {
     if (index < 0 || index >= kCount) return;
     shadow[index].attr0 = kAttr0Hide;

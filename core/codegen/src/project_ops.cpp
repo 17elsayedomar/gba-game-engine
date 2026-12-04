@@ -8,6 +8,7 @@
 #include "gbe/common/files.hpp"
 #include "gbe/common/ids.hpp"
 #include "gbe/common/text.hpp"
+#include "gbe/scripts/scripts.hpp"
 
 namespace fs = std::filesystem;
 
@@ -215,6 +216,70 @@ bool addSpriteObject(const fs::path& projectRoot, const NewSpriteObject& request
     object.components.push_back({"SpriteRenderer", newId("cmp"),
                                  {{"frame", 0}, {"priority", request.priority}, {"sprite", candidates[0]->id}}});
     scene.objects.push_back(std::move(object));
+    return write(project->root / scene.path, model::serializeScene(scene), diags, project->root);
+}
+
+bool createScript(const fs::path& projectRoot, const std::string& name, Diagnostics& diags) {
+    if (!scripts::isValidScriptName(name)) {
+        diags.error("scripts", "script name \"" + name +
+                                   "\" must start with a capital letter and use only letters and digits, "
+                                   "like PlayerController (at most 48 characters)");
+        return false;
+    }
+    const std::string stem = scripts::fileStemFor(name);
+    const fs::path header = projectRoot / "scripts" / (stem + ".hpp");
+    const fs::path source = projectRoot / "scripts" / (stem + ".cpp");
+    std::error_code ec;
+    for (const fs::path& path : {header, source}) {
+        if (fs::exists(path, ec)) {
+            diags.error(relativeGenericPath(path, projectRoot),
+                        "already exists; files in scripts/ are yours, so they are never overwritten");
+            return false;
+        }
+    }
+    TemplateVars vars = {{"name", name}, {"file_stem", stem}};
+    return write(header, renderTemplate("scaffold/script_hpp.tmpl", vars), diags, projectRoot) &&
+           write(source, renderTemplate("scaffold/script_cpp.tmpl", vars), diags, projectRoot);
+}
+
+bool addScriptComponent(const fs::path& projectRoot, const std::string& objectName, const std::string& script,
+                        const std::string& sceneName, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return false;
+    const model::Scene* found = nullptr;
+    for (const model::Scene& scene : project->scenes) {
+        bool match = sceneName.empty() ? scene.id == project->settings.startScene : scene.name == sceneName;
+        if (match) found = &scene;
+    }
+    if (!found) {
+        diags.error(project->projectFile, "no scene named \"" + sceneName + "\"");
+        return false;
+    }
+    bool known = false;
+    for (const scripts::ScriptInfo& info : scripts::scanProject(project->root, diags)) known = known || info.name == script;
+    if (!known) {
+        diags.error("scripts", "no script \"" + script + "\" (scripts/" + scripts::fileStemFor(script) +
+                                   ".hpp with \"struct " + script + "\"); create it with \"gbe new-script\"");
+        return false;
+    }
+    model::Scene scene = *found;
+    std::vector<model::GameObject*> matches;
+    for (model::GameObject& object : scene.objects) {
+        if (object.name == objectName) matches.push_back(&object);
+    }
+    if (matches.size() != 1) {
+        diags.error(scene.path, matches.empty() ? "no object named \"" + objectName + "\""
+                                                : "several objects are named \"" + objectName + "\"");
+        return false;
+    }
+    for (const model::Component& c : matches[0]->components) {
+        if (c.type == "Script" && c.fields.value("script", "") == script) {
+            diags.error(scene.path, "\"" + objectName + "\" already has the script " + script);
+            return false;
+        }
+    }
+    matches[0]->components.push_back(
+        {"Script", newId("cmp"), {{"properties", nlohmann::json::object()}, {"script", script}}});
     return write(project->root / scene.path, model::serializeScene(scene), diags, project->root);
 }
 

@@ -40,6 +40,16 @@ struct NewSpriteObject {
 // Adds a game object with a Transform and a SpriteRenderer to a scene file.
 bool addSpriteObject(const std::filesystem::path& projectRoot, const NewSpriteObject& request, Diagnostics& diags);
 
+// Creates scripts/<name>.hpp and .cpp from the starter templates (a D-pad
+// movement script with a `speed` property). Refuses if either file exists:
+// files in scripts/ belong to the user and are never overwritten.
+bool createScript(const std::filesystem::path& projectRoot, const std::string& name, Diagnostics& diags);
+
+// Adds a Script component for `script` to the object named `objectName` in the
+// start scene (or `scene`). The script must exist in scripts/.
+bool addScriptComponent(const std::filesystem::path& projectRoot, const std::string& objectName,
+                        const std::string& script, const std::string& scene, Diagnostics& diags);
+
 // The Makefile's GBE_RUNTIME value for a project in `projectFolder`: a relative
 // path when possible, in the form devkitPro's make understands ("/c/..." for
 // another drive). Spaces are not supported by make and produce a warning.

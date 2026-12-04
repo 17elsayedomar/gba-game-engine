@@ -12,4 +12,8 @@ namespace gen::scene_main {
 // table, then switches the display on.
 void load();
 
+// Runs once per frame while the scene is shown: its scripts, then its sprite
+// positions.
+void update();
+
 }  // namespace gen::scene_main

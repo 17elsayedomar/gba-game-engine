@@ -117,8 +117,13 @@ Recorded 2026-11-24 so explanations can build on what Omar already knows.
   - Writing the button register `KEYINPUT` (`0x04000130`) through GDB is ignored: it
     reads back `0x03ff`. mGBA computes that register from its own key state. [V]
   - Writing CPU registers (`set $r0 = ...`) and RAM through GDB works. [V]
-  - So tests inject buttons by changing the argument of `gbe::input::update(raw)` at
-    its entry.
+  - **Works (2026-12-03, `tests/integration/test_pipeline.py`, case move_sprite):** a
+    GDB script breaks on `gbe::input::update` by its symbol name and sets `$r0` on every
+    call; Right held for 30 calls moves the robot 30 × 1.5 = 45 px. [V]
+  - Lesson: a breakpoint must use the symbol name (GDB then sets the Thumb bit). My
+    first attempts used a raw address without it (`*0x080003ec`), which writes ARM
+    instructions into Thumb code: breakpoints were lost and GDB hung. Also,
+    breakpoint `commands` with `continue` ran only for the first hit. [V]
 - mGBA local multiplayer: opening extra windows via *File → New multiplayer window*
   links up to 4 instances in one process [K; Omar also recalls this]. Open question: can
   this be scripted/automated for multiplayer regression tests? [H]

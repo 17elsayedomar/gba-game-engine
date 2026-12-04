@@ -1,0 +1,7 @@
+{
+  "format": "gbe.project",
+  "formatVersion": 1,
+  "name": "move_sprite",
+  "romTitle": "MOVE_SPRITE",
+  "startScene": "scn_fafa201bd0631119"
+}

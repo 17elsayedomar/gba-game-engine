@@ -8,7 +8,12 @@ add_executable(gbe_tests
     unit/test_codegen.cpp
     unit/test_project_ops.cpp
     unit/test_editor.cpp
-    unit/test_build.cpp)
+    unit/test_build.cpp
+    unit/test_runtime.cpp
+    unit/test_scripts.cpp
+    # Runtime code that does not touch the hardware, built for the PC:
+    "${PROJECT_SOURCE_DIR}/runtime/src/input/input.cpp")
+target_include_directories(gbe_tests PRIVATE "${PROJECT_SOURCE_DIR}/runtime/include")
 target_link_libraries(gbe_tests PRIVATE gbe_editor_core gbe_build gbe_third_party_doctest)
 # Tests read the samples and templates from the source tree.
 target_compile_definitions(gbe_tests PRIVATE GBE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

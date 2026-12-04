@@ -54,8 +54,10 @@ void EditorState::log(LogLevel level, const QString& text) { emit logMessage(lev
 
 void EditorState::report(const gbe::Diagnostics& diags) {
     for (const gbe::Diagnostic& d : diags.items()) {
-        QString text = QString::fromStdString(d.file.empty() ? d.message : d.file + ": " + d.message);
+        std::string where = d.file;
+        if (d.line > 0) where += ":" + std::to_string(d.line);
+        QString text = QString::fromStdString(d.file.empty() ? d.message : where + ": " + d.message);
         emit logMessage(d.severity == gbe::Severity::Error ? LogLevel::Error : LogLevel::Warning, text,
-                        QString::fromStdString(d.file), 0);
+                        QString::fromStdString(d.file), d.line);
     }
 }

@@ -9,6 +9,7 @@
 #include "gen_assets.hpp"
 
 #include "gbe/core.hpp"
+#include "gbe/object.hpp"
 #include "gbe/sprites.hpp"
 
 namespace gen::scene_main {
@@ -17,6 +18,24 @@ namespace gen::scene_main {
 // Chosen by the build step so that no two sprites share tiles or palette banks:
 //   sprite tiles 0-3        robot
 //   sprite palette bank 0   robot
+
+namespace {
+
+// --- Objects and scripts -----------------------------------------------------
+// Every GameObject of this scene while the game runs, in hierarchy order.
+// Scripts change these positions; the sprites follow them.
+gbe::Object objects[1];
+
+// Puts every sprite where its object is, in whole pixels (rounded down). A
+// child's position is relative to its parent, so the parents' positions are
+// added.
+void place_sprites() {
+    gbe::sprites::set_position(0,  // "Player"
+        objects[0].x.to_int(),
+        objects[0].y.to_int());
+}
+
+}  // namespace
 
 void load() {
     // Scene setting "backgroundColor" #5890D0 = GBA color (11, 18, 26).
@@ -30,17 +49,22 @@ void load() {
     // --- GameObject "Player" (scene "Main") ----------------------------------
     // Starts at pixel (100, 60). The GBA screen is 240x160 pixels, with (0, 0)
     // in the top-left corner.
-    // SpriteRenderer: shows sprite "robot" (16x16) with sprite entry 0,
-    // priority 1.
-    gbe::sprites::set(0, {
+    objects[0] = {
         .x = 100,
         .y = 60,
+    };
+    // SpriteRenderer: shows sprite "robot" (16x16) with sprite entry 0,
+    // priority 1. place_sprites() sets its position.
+    gbe::sprites::set(0, {
         .tile = 0,
         .palette_bank = 0,
         .shape = gbe::sprites::Shape::Square,
         .size = 1,
         .priority = 1,
     });
+
+    // Put the sprites at their objects' positions.
+    place_sprites();
 
     // Copy the sprite table now, while the screen is still blank, so the very
     // first visible frame already shows every sprite.
@@ -49,6 +73,10 @@ void load() {
     // Video mode 0 with the sprite layer on. This also ends the white boot
     // screen.
     gbe::configure_video({.mode = 0, .sprites = true});
+}
+
+void update() {
+    // No scripts in this scene, so nothing changes from frame to frame.
 }
 
 }  // namespace gen::scene_main

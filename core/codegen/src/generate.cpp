@@ -8,6 +8,27 @@
 namespace fs = std::filesystem;
 
 namespace gbe::codegen {
+namespace {
+
+// main.cpp belongs to the user (it is scaffolding), so it is never changed
+// here. Projects made before M2.1 have a game loop without gen::update(); then
+// scripts would silently never run. Say exactly which line to add instead.
+bool checkMainLoop(const model::Project& project, const BuildIR& ir, Diagnostics& diags) {
+    std::string error;
+    auto text = readFile(project.root / "main.cpp", error);
+    if (!text || text->find("gen::update()") != std::string::npos) return true;
+    const std::string message =
+        "the game loop does not call gen::update(), so scripts never run and nothing moves. Add this line "
+        "inside \"while (true) {\", before gbe::wait_for_vblank():   gen::update();";
+    if (ir.usesScripts()) {
+        diags.error("main.cpp", message);
+        return false;
+    }
+    diags.warning("main.cpp", message);
+    return true;
+}
+
+}  // namespace
 
 std::optional<GenerateResult> generateProject(const fs::path& projectRoot, Diagnostics& diags) {
     auto project = model::loadProject(projectRoot, diags);
@@ -18,6 +39,7 @@ std::optional<GenerateResult> generateProject(const fs::path& projectRoot, Diagn
 std::optional<GenerateResult> generateProject(const model::Project& project, Diagnostics& diags) {
     auto ir = lowerProject(project, diags);
     if (!ir) return std::nullopt;
+    if (!checkMainLoop(project, *ir, diags)) return std::nullopt;
 
     std::vector<GeneratedFile> files;
     try {

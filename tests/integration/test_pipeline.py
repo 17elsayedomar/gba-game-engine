@@ -6,6 +6,9 @@ Case "new_project" (in a temporary folder outside the repository):
     -> run the ROM in mGBA and check the start of frame FRAME.
 Case "hello_sprite": builds samples/hello_sprite with plain `make` (no gbe)
     and checks it the same way.
+Case "move_sprite": gbe build samples/move_sprite, then presses Right through
+    GDB (see gba_probe.run_and_dump) and checks that the PlayerController script
+    moved the robot exactly 1.5 px per frame, the same way in two runs.
 
 The emulator check reads OAM through GDB (sprite 0 must be at (100, 60)) and
 rebuilds the frame from palette/VRAM/OAM memory (see tests/emulator/gba_probe.py:
@@ -38,6 +41,7 @@ DEVKITPRO = os.environ.get("GBE_DEVKITPRO_ROOT", r"C:\devkitPro")
 BASH = os.path.join(DEVKITPRO, "msys2", "usr", "bin", "bash.exe")
 ROBOT_PNG = os.path.join(REPO, "samples", "hello_sprite", "assets", "robot.png")
 SAMPLE = os.path.join(REPO, "samples", "hello_sprite")
+MOVE_SAMPLE = os.path.join(REPO, "samples", "move_sprite")
 FRAME = 10
 EXPECTED_POSITION = (100, 60)
 
@@ -149,6 +153,35 @@ def case_hello_sprite(update, keep, log):
                    os.path.join(SAMPLE, "tests", "expected_frame10.png"), update, log)
 
 
+def case_move_sprite(update, keep, log):
+    # The PlayerController script moves the robot speed = 1.5 px per frame while
+    # Right is held. Right is held during input calls 1-30; frame N shows the
+    # sprite table prepared by call N-1 (it is copied to OAM in VBlank).
+    run([GBE, "build", MOVE_SAMPLE])
+    log("ok   gbe build samples/move_sprite")
+    rom = os.path.join(MOVE_SAMPLE, "move_sprite.gba")
+    elf = os.path.join(MOVE_SAMPLE, "build", "move_sprite.elf")
+    right = [(1, 30, gba_probe.keyinput_with("Right"))]
+
+    # 3 frames x 1.5 = 4.5 px; whole pixels are rounded down, so 104.
+    early = gba_probe.sprite_position(gba_probe.run_and_dump(rom, elf, 4, right), 0)
+    if early != (104, 60):
+        raise Failure(f"frame 4: OAM entry 0 is at {early}, expected (104, 60)")
+    log(f"ok   frame 4 (3 frames of Right at 1.5): OAM entry 0 at {early}")
+
+    oams = []
+    for attempt in (1, 2):
+        dump = gba_probe.run_and_dump(rom, elf, 40, right)
+        position = gba_probe.sprite_position(dump, 0)
+        if position != (145, 60):
+            raise Failure(f"run {attempt}, frame 40: OAM entry 0 is at {position}, expected (145, 60)")
+        oams.append(dump["oam"])
+    log("ok   frame 40 (30 frames of Right at 1.5, then released): OAM entry 0 at (145, 60)")
+    if oams[0] != oams[1]:
+        raise Failure("two runs with the same buttons gave different OAM contents")
+    log("ok   two runs with the same buttons give identical OAM (1 KiB)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--update", action="store_true", help="rewrite the reference PNGs")
@@ -161,7 +194,8 @@ def main():
         return 2
 
     failed = 0
-    for name, case in (("new_project", case_new_project), ("hello_sprite", case_hello_sprite)):
+    cases = (("new_project", case_new_project), ("hello_sprite", case_hello_sprite), ("move_sprite", case_move_sprite))
+    for name, case in cases:
         print(f"--- {name}")
         try:
             case(options.update, options.keep, print)

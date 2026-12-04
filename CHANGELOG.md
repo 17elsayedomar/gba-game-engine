@@ -4,6 +4,21 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-03 — M2.1 (part 1): buttons, fixed-point, scripts in the generator
+- Runtime: `gbe::fixed` (24.8, D-016), `gbe::input` (held/pressed/released from
+  KEYINPUT, read once per frame), `gbe/script.hpp` with `GBE_PROPERTY` (D-017),
+  `gbe/object.hpp`.
+- `core/scripts`: strict scanner for `GBE_PROPERTY` lines (file and line errors) and
+  shared property-text parsing used by editor, generator and GBA compiler.
+- Generator: `Script` component; generated `gen::update()` reads the buttons, runs the
+  scripts and moves sprites.
+- `samples/move_sprite`: a robot moved by the D-pad through `PlayerController`.
+- Tests: 48 unit cases; emulator case `move_sprite` (buttons injected through GDB,
+  positions checked at frames 4 and 40, repeat run identical).
+- Not yet: editor UI for scripts, CLI commands, golden check of the sample.
+- Docs: ROADMAP (M2.1 progress; Phase 2 outline), TESTING, RESEARCH §3b (GDB input
+  injection and the Thumb-address lesson).
+
 ### 2026-12-03 — M1.3 done
 - Recorded Omar's manual editor test (steps 1–14 pass); M1.3 marked done in ROADMAP.
 - TESTING: rewrote step 15 (build error in the Console) as exact sub-steps.

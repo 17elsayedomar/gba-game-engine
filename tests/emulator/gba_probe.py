@@ -4,6 +4,8 @@ How it works:
   1. mGBA is started with its GDB server (-g, port 2345).
   2. arm-none-eabi-gdb connects, sets a breakpoint on gbe::wait_for_vblank and
      lets the game run until the Nth call, i.e. the start of frame N.
+     Optionally it also "presses buttons" by changing the argument of
+     gbe::input::update (see _run_to_frame_with_buttons).
   3. GDB dumps palette RAM, sprite VRAM, OAM and DISPCNT into files.
   4. mGBA is closed.
 
@@ -66,12 +68,62 @@ def _port_in_use(port):
     return _wait_for_port(port, 0)
 
 
-def run_and_dump(rom, elf, frame):
+KEYINPUT_NONE = 0x03FF  # all 10 buttons released (the register is active-low)
+KEY_BITS = {"A": 0, "B": 1, "Select": 2, "Start": 3, "Right": 4, "Left": 5, "Up": 6, "Down": 7, "R": 8, "L": 9}
+
+
+def keyinput_with(*buttons):
+    """The KEYINPUT value the hardware reports while `buttons` are held."""
+    value = KEYINPUT_NONE
+    for name in buttons:
+        value &= ~(1 << KEY_BITS[name])
+    return value
+
+
+_INPUT_UPDATE = "'gbe::input::update(unsigned short)'"
+_WAIT_FOR_VBLANK = "'gbe::wait_for_vblank()'"
+
+
+def _run_to_frame_with_buttons(frame, schedule):
+    # Pressing buttons from a test: mGBA ignores GDB writes to KEYINPUT, so we
+    # stop at the start of every gbe::input::update(u16 keyinput) call and put
+    # our own value into r0, the register that carries its argument (ARM calling
+    # convention). The game reads the hardware normally; the engine has no test
+    # code. Calls are counted from 1; calls outside the schedule keep the real
+    # value (nothing pressed, since nobody touches the emulator window).
+    #
+    # "*'name(args)'" breaks on the very first instruction. A plain
+    # "break gbe::input::update" lets GDB guess where the function's set-up ends;
+    # without debug info it guessed wrong and stopped after r0 was already used.
+    # A loop is used instead of breakpoint "commands": GDB ran those only for the
+    # first hit when they ended with "continue".
+    lines = [
+        "set $gbe_input_calls = 0",
+        "set $gbe_frames = 0",
+        f"break *{_INPUT_UPDATE}",
+        f"break *{_WAIT_FOR_VBLANK}",
+        f"while $gbe_frames < {frame}",
+        "continue",
+        f"if $pc == (unsigned)&{_INPUT_UPDATE}",
+        "set $gbe_input_calls = $gbe_input_calls + 1",
+    ]
+    for first, last, keyinput in schedule:
+        lines += [f"if $gbe_input_calls >= {first} && $gbe_input_calls <= {last}",
+                  f"set $r0 = 0x{keyinput:04x}", "end"]
+    lines += ["else", "set $gbe_frames = $gbe_frames + 1", "end", "end",
+              'printf "INPUT_CALLS=%d\\n", $gbe_input_calls']
+    return lines
+
+
+def run_and_dump(rom, elf, frame, buttons=None):
     """Runs `rom` until the start of frame `frame` (>= 1) and returns its memory.
 
     Frame 1 is the first call of gbe::wait_for_vblank, right after the scene
-    was loaded. Returns a dict with bytes for each REGIONS key plus "dispcnt"
-    (int). Raises ProbeError with the GDB output when something goes wrong.
+    was loaded. `buttons` is an optional list of (first_call, last_call,
+    keyinput) entries: during those calls of gbe::input::update the game sees
+    `keyinput` (see keyinput_with). Call k happens just before frame k starts.
+    Returns a dict with bytes for each REGIONS key plus "dispcnt" (int).
+    Raises ProbeError with the GDB output when something goes wrong.
     """
     if frame < 1:
         raise ProbeError("frame must be 1 or more")
@@ -87,11 +139,14 @@ def run_and_dump(rom, elf, frame):
             "set pagination off",
             "set confirm off",
             f"target remote 127.0.0.1:{GDB_PORT}",
-            "break gbe::wait_for_vblank",
         ]
-        if frame > 1:
-            lines.append(f"ignore 1 {frame - 1}")
-        lines.append("continue")
+        if buttons:
+            lines += _run_to_frame_with_buttons(frame, buttons)
+        else:
+            lines.append("break gbe::wait_for_vblank")
+            if frame > 1:
+                lines.append(f"ignore 1 {frame - 1}")
+            lines.append("continue")
         for name, (start, size) in REGIONS.items():
             lines.append(f"dump binary memory {work_gdb}/{name}.bin 0x{start:08x} 0x{start + size:08x}")
         lines += [
@@ -124,6 +179,12 @@ def run_and_dump(rom, elf, frame):
         if not match:
             raise ProbeError(f"GDB did not print DISPCNT\n--- GDB output ---\n{output}")
         dump["dispcnt"] = int(match.group(1), 16)
+        if buttons:
+            # The game reads the buttons once per frame, so frame N follows call N.
+            calls = re.search(r"INPUT_CALLS=(\d+)", output)
+            if not calls or int(calls.group(1)) != frame:
+                raise ProbeError(f"expected {frame} calls of gbe::input::update before frame {frame}"
+                                 f"\n--- GDB output ---\n{output}")
         return dump
 
 

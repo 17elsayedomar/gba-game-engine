@@ -6,4 +6,7 @@ namespace gen::{{namespace}} {
 //~ Loads scene "{{scene_name}}": graphics into video memory, objects into the sprite table, then switches the display on.
 void load();
 
+//~ Runs once per frame while the scene is shown: its scripts, then its sprite positions.
+void update();
+
 }  // namespace gen::{{namespace}}

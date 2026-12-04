@@ -19,12 +19,15 @@ struct Diagnostic {
     Severity severity = Severity::Error;
     std::string file;  // project-relative path, or empty when not about one file
     std::string message;
+    int line = 0;  // 1-based line in `file`, or 0 when not about one line
 };
 
 class Diagnostics {
 public:
     void error(std::string file, std::string message);
     void warning(std::string file, std::string message);
+    void error(std::string file, int line, std::string message);
+    void warning(std::string file, int line, std::string message);
 
     bool hasErrors() const;
     const std::vector<Diagnostic>& items() const { return items_; }

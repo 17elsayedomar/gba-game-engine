@@ -35,6 +35,11 @@ Usage:
   gbe add-sprite <project> --name <name> --sprite <sprite> --x <x> --y <y>
                  [--priority <0-3>] [--scene <scene name>]
       Add an object showing an imported sprite to a scene (default: start scene).
+  gbe new-script <project> <ScriptName>
+      Create scripts/<script_name>.hpp and .cpp (a D-pad movement starter).
+      Never overwrites existing files.
+  gbe add-script <project> --object <name> --script <ScriptName> [--scene <scene name>]
+      Attach a script to an object (default: start scene).
   gbe generate <project>
       Check the project and write generated/gen_* files.
   gbe build <project>
@@ -140,6 +145,33 @@ int commandAddSprite(const Args& args) {
     return kOk;
 }
 
+int commandNewScript(const Args& args) {
+    if (args.positional.size() != 2) return kUsage;
+    gbe::Diagnostics diags;
+    bool ok = gbe::codegen::createScript(args.positional[0], args.positional[1], diags);
+    printDiagnostics(diags);
+    if (!ok) return kFailed;
+    std::cout << "Created script " << args.positional[1] << " in scripts/\n";
+    return kOk;
+}
+
+int commandAddScript(const Args& args) {
+    if (args.positional.size() != 1) return kUsage;
+    for (const char* required : {"object", "script"}) {
+        if (!args.options.count(required)) {
+            std::cerr << "error: --" << required << " is required\n";
+            return kUsage;
+        }
+    }
+    gbe::Diagnostics diags;
+    bool ok = gbe::codegen::addScriptComponent(args.positional[0], args.options.at("object"), args.options.at("script"),
+                                               args.options.count("scene") ? args.options.at("scene") : "", diags);
+    printDiagnostics(diags);
+    if (!ok) return kFailed;
+    std::cout << "Attached script " << args.options.at("script") << " to \"" << args.options.at("object") << "\"\n";
+    return kOk;
+}
+
 int commandGenerate(const Args& args) {
     if (args.positional.size() != 1) return kUsage;
     return generate(args.positional[0]) ? kOk : kFailed;
@@ -184,6 +216,8 @@ int main(int argc, char** argv) {
     if (command == "new") code = commandNew(args, argv[0]);
     else if (command == "import") code = commandImport(args);
     else if (command == "add-sprite") code = commandAddSprite(args);
+    else if (command == "new-script") code = commandNewScript(args);
+    else if (command == "add-script") code = commandAddScript(args);
     else if (command == "generate") code = commandGenerate(args);
     else if (command == "build") code = commandBuild(args);
     else std::cerr << "error: unknown command \"" << command << "\"\n";

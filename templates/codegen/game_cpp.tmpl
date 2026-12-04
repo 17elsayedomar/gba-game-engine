@@ -2,8 +2,7 @@
 #include "gen_game.hpp"
 
 #include "{{start_header}}"
-
-#include "gbe/sprites.hpp"
+{{runtime_includes}}
 
 namespace gen {
 
@@ -13,6 +12,12 @@ void init() {
 
     //~ Start scene (project setting "startScene").
     {{start_namespace}}::load();
+}
+
+void update() {
+{{input_update}}
+    //~ The running scene "{{start_scene}}".
+    {{start_namespace}}::update();
 }
 
 void vblank() {

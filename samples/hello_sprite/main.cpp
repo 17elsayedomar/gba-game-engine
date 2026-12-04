@@ -15,8 +15,7 @@ int main() {
 
     // The game loop. A GBA game never "exits": it runs until the power is off.
     while (true) {
-        // Later milestones run input, your scripts, physics and animation here,
-        // while the current frame is being drawn.
+        gen::update();           // read the buttons, run your scripts, move sprites
 
         gbe::wait_for_vblank();  // the screen finished a frame: safe to update it
         gen::vblank();           // copy the prepared sprite table to the hardware

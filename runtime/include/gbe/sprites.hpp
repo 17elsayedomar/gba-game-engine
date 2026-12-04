@@ -50,6 +50,9 @@ void init();
 // Sets one entry of the shadow table. Visible after the next commit().
 void set(int index, const Sprite& sprite);
 
+// Moves one entry, keeping its picture and size. Visible after the next commit().
+void set_position(int index, int x, int y);
+
 // Hides one entry. Visible after the next commit().
 void hide(int index);
 

@@ -1,4 +1,8 @@
 
 {{rule}}
     //~ Starts at pixel ({{x}}, {{y}}).{{parent_note}} The GBA screen is 240x160 pixels, with (0, 0) in the top-left corner.
+    objects[{{index}}] = {
+        .x = {{local_x}},
+        .y = {{local_y}},
+    };
 {{body}}

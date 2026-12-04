@@ -32,6 +32,8 @@ inline volatile u16& reg16(u32 address) { return *reinterpret_cast<volatile u16*
 inline volatile u16& dispcnt() { return reg16(0x0400'0000); }
 // VCOUNT: the screen line being drawn right now (0-159 visible, 160-227 VBlank).
 inline volatile u16& vcount() { return reg16(0x0400'0006); }
+// KEYINPUT: one bit per button, 0 while the button is down (see input.hpp).
+inline volatile u16& keyinput() { return reg16(0x0400'0130); }
 
 // DISPCNT bits.
 inline constexpr u16 kDispcntForcedBlank = 1 << 7;  // screen shows white; VRAM can be written freely

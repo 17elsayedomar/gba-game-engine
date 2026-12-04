@@ -104,6 +104,18 @@ is a rough order to be planned one at a time:
   installed, plus sample scripts.
 
 ### M2.1 — Buttons, movement, first user script  🟨 (confirmed by Omar 2026-12-03; in progress)
+**Progress (2026-12-03, uncommitted work found and verified, then committed):**
+- Done and unit-tested: `gbe::fixed` (24.8), the button reader `gbe::input`, the
+  `GBE_PROPERTY` parser (shared by the editor and the GBA compiler), the script scanner
+  (`core/scripts`), the `Script` component in the generator, and `samples/move_sprite`
+  (the generated `gen::update()` reads the buttons and moves the object; it builds
+  cleanly). 48 unit cases pass.
+- Emulator movement test (acceptance 5) passes in `test_pipeline.py` (case move_sprite),
+  with 3 and 30 frames of Right and a repeat run.
+- Not done: the editor (Add Component > Script, fields, undo; acceptance 3, 7), the CLI
+  commands, the golden test for `move_sprite` (4), the "only the value line changes"
+  check (6), the console message for a compile error in a script (7), and the manual
+  test (9).
 **Goal.** In the editor, attach a `PlayerController` script to the robot and press Play;
 in mGBA the D-pad moves the robot. The script's `speed` value appears in the Inspector,
 and changing it there changes the speed in the game, without editing code.
@@ -173,11 +185,10 @@ void PlayerController::update(gbe::Object& self) {
    speed 1.5 moves visibly in half-pixel steps (1 px, then 2 px, alternating).
 - **Not in M2.1:** screen edges and collision (the script may clamp `x`/`y`
   itself), animation, camera, other property types, creating objects at runtime.
-- **Risk checked first (2026-12-03):** can arm-none-eabi-gdb inject buttons while
-  mGBA is paused (acceptance 5)? Writing the button register is ignored, but writing
-  CPU registers and RAM works. The runtime therefore reads the register in one place
-  and passes the value to `gbe::input::update(raw)`, and the test changes that
-  argument. No replay fallback needed.
+- **Risk resolved (2026-12-03):** buttons are injected through GDB at
+  `gbe::input::update` on every call, by symbol name (RESEARCH §3b). The emulator test
+  `move_sprite` passes: 3 frames of Right → x 104; 30 frames → x 145; two runs identical.
+  Writing the hardware register is ignored by mGBA, so the engine has no test code.
 
 ## Phase 3 — Graphics and level tools ⬜
 Sprite-sheet splitter (grid + connected-region detection with manual correction),

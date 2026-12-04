@@ -4,6 +4,7 @@
 
 #include "gbe/codegen/build_ir.hpp"
 #include "gbe/common/text.hpp"
+#include "gbe/scripts/scripts.hpp"
 
 namespace gbe::codegen {
 namespace {
@@ -39,13 +40,14 @@ struct CheckedObject {
     const model::Component* spriteRenderer = nullptr;
     std::string spriteAsset;
     int priority = 1;
+    std::vector<ScriptUseIR> scripts;  // `script` = index into the scanned scripts
 };
 
 class SceneLowering {
 public:
     SceneLowering(const model::Scene& scene, const BuildIR& ir, const std::map<std::string, int>& assetIndex,
-                  Diagnostics& diags)
-        : scene_(scene), ir_(ir), assetIndex_(assetIndex), diags_(diags) {}
+                  const std::vector<scripts::ScriptInfo>& scripts, Diagnostics& diags)
+        : scene_(scene), ir_(ir), assetIndex_(assetIndex), scripts_(scripts), diags_(diags) {}
 
     std::optional<SceneIR> run(const std::string& ident) {
         SceneIR out;
@@ -80,18 +82,38 @@ public:
         int nextOam = 0;
         int nextTile = 0;
         std::map<int, int> placementOfAsset;  // asset index -> index into out.placements
+        std::set<std::string> instanceNames;
+        std::set<int> scriptsUsed;
         for (size_t i = 0; i < scene_.objects.size(); ++i) {
             const model::GameObject& object = scene_.objects[i];
             ObjectIR o;
             o.name = object.name;
+            o.index = static_cast<int>(i);
             o.x = world_[i].x;
             o.y = world_[i].y;
+            Position local = checked_[i].local.value_or(Position{});
+            o.localX = local.x;
+            o.localY = local.y;
             if (object.parent) {
                 if (auto p = byId_.find(*object.parent); p != byId_.end()) {
                     o.parentName = scene_.objects[static_cast<size_t>(p->second)].name;
                 }
             }
+            // The parent chain, nearest first (the loop check in resolveWorld guarantees it ends).
+            for (std::optional<std::string> up = object.parent; up && !failed_;) {
+                auto p = byId_.find(*up);
+                if (p == byId_.end()) break;
+                o.ancestors.push_back(p->second);
+                up = scene_.objects[static_cast<size_t>(p->second)].parent;
+            }
             const CheckedObject& c = checked_[i];
+            for (ScriptUseIR use : c.scripts) {
+                const scripts::ScriptInfo& script = scripts_[static_cast<size_t>(use.script)];
+                use.instance =
+                    uniqueName(toIdentifier(object.name) + "_" + scripts::fileStemFor(script.name), instanceNames);
+                scriptsUsed.insert(use.script);
+                o.scripts.push_back(std::move(use));
+            }
             if (c.spriteRenderer && assetIndex_.count(c.spriteAsset)) {
                 int asset = assetIndex_.at(c.spriteAsset);
                 auto [it, isNew] = placementOfAsset.emplace(asset, static_cast<int>(out.placements.size()));
@@ -111,6 +133,7 @@ public:
             }
             out.objects.push_back(std::move(o));
         }
+        out.scriptsUsed.assign(scriptsUsed.begin(), scriptsUsed.end());
 
         if (nextOam > kMaxSprites) {
             error(std::to_string(nextOam) + " sprites, but the GBA can show at most " + std::to_string(kMaxSprites));
@@ -162,6 +185,10 @@ private:
         std::set<std::string> seenTypes;
         for (const model::Component& c : object.components) {
             const std::string where = c.type + " of " + objectWhere;
+            if (c.type == "Script") {
+                checkScript(c, objectWhere, seenTypes, out);
+                continue;
+            }
             if (!seenTypes.insert(c.type).second) {
                 error(objectWhere + " has more than one " + c.type);
                 continue;
@@ -208,13 +235,74 @@ private:
                 }
             } else {
                 error("unknown component type \"" + c.type + "\" on " + objectWhere +
-                      " (known so far: Transform, SpriteRenderer)");
+                      " (known so far: Transform, SpriteRenderer, Script)");
             }
         }
         if (out.spriteRenderer && !out.local) {
             error("SpriteRenderer of " + objectWhere + " needs a Transform on the same object");
             out.spriteRenderer = nullptr;
         }
+    }
+
+    // A Script component: {"script": "PlayerController", "properties": {"speed": "2.25"}}.
+    // Several scripts per object are fine, but not the same one twice.
+    void checkScript(const model::Component& c, const std::string& objectWhere, std::set<std::string>& seen,
+                     CheckedObject& out) {
+        checkFieldNames(c, {"properties", "script"}, "Script of " + objectWhere);
+        auto name = c.fields.find("script");
+        if (name == c.fields.end() || !name->is_string()) {
+            error("Script of " + objectWhere + " needs \"script\": the name of a script in scripts/");
+            return;
+        }
+        const std::string scriptName = name->get<std::string>();
+        const std::string where = "script " + scriptName + " of " + objectWhere;
+        if (!seen.insert("Script " + scriptName).second) {
+            error(objectWhere + " has the script " + scriptName + " twice");
+            return;
+        }
+        int found = -1;
+        for (size_t i = 0; i < scripts_.size(); ++i) {
+            if (scripts_[i].name == scriptName) found = static_cast<int>(i);
+        }
+        if (found < 0) {
+            error(objectWhere + " uses the script " + scriptName + ", but scripts/" +
+                  scripts::fileStemFor(scriptName) + ".hpp with \"struct " + scriptName + "\" was not found");
+            return;
+        }
+        const scripts::ScriptInfo& script = scripts_[static_cast<size_t>(found)];
+
+        const json empty = json::object();
+        auto stored = c.fields.find("properties");
+        const json& values = stored == c.fields.end() ? empty : *stored;
+        if (!values.is_object()) {
+            error("\"properties\" of " + where + " must be an object such as {\"speed\": \"1.5\"}");
+            return;
+        }
+        // A value for a property the script no longer has: not fatal, the user may
+        // have renamed it in the script a moment ago. The value is simply not used.
+        for (auto it = values.begin(); it != values.end(); ++it) {
+            if (!script.findProperty(it.key())) {
+                diags_.warning(scene_.path, where + " sets \"" + it.key() + "\", but " + script.header +
+                                                " has no GBE_PROPERTY with that name; the value is ignored");
+            }
+        }
+        ScriptUseIR use;
+        use.script = found;
+        for (const scripts::Property& p : script.properties) {
+            PropertyValueIR v;
+            v.name = p.name;
+            auto value = values.find(p.name);
+            v.isDefault = value == values.end();
+            auto expression = scripts::valueExpression(p, v.isDefault ? scripts::defaultValue(p) : *value,
+                                                       scene_.path, where, v.text, diags_);
+            if (!expression) {
+                failed_ = true;
+                continue;
+            }
+            v.expression = *expression;
+            use.values.push_back(std::move(v));
+        }
+        out.scripts.push_back(std::move(use));
     }
 
     // World position = own Transform position + the parent's world position.
@@ -248,6 +336,7 @@ private:
     const model::Scene& scene_;
     const BuildIR& ir_;
     const std::map<std::string, int>& assetIndex_;
+    const std::vector<scripts::ScriptInfo>& scripts_;
     Diagnostics& diags_;
     bool failed_ = false;
     std::map<std::string, int> byId_;
@@ -285,10 +374,23 @@ std::optional<BuildIR> lowerProject(const model::Project& project, Diagnostics& 
     }
     if (!ok) return std::nullopt;
 
+    // The user's scripts. A broken header stops the build here, with its line,
+    // instead of later as a less readable compiler error.
+    Diagnostics scanDiags;
+    const std::vector<scripts::ScriptInfo> available = scripts::scanProject(project.root, scanDiags);
+    for (const Diagnostic& d : scanDiags.items()) {
+        if (d.severity == Severity::Error) {
+            diags.error(d.file, d.line, d.message);
+        } else {
+            diags.warning(d.file, d.line, d.message);
+        }
+    }
+    if (scanDiags.hasErrors()) return std::nullopt;
+
     std::set<std::string> sceneNames;
     for (const model::Scene& scene : project.scenes) {
         std::string ident = uniqueName(toIdentifier(scene.name), sceneNames);
-        SceneLowering lowering(scene, ir, assetIndex, diags);
+        SceneLowering lowering(scene, ir, assetIndex, available, diags);
         if (auto lowered = lowering.run(ident)) {
             if (scene.id == project.settings.startScene) ir.startScene = static_cast<int>(ir.scenes.size());
             ir.scenes.push_back(std::move(*lowered));
@@ -298,7 +400,24 @@ std::optional<BuildIR> lowerProject(const model::Project& project, Diagnostics& 
     }
     if (!ok) return std::nullopt;
 
+    // Keep only the scripts some scene uses (still sorted by name), and renumber.
+    std::set<int> used;
+    for (const SceneIR& scene : ir.scenes) used.insert(scene.scriptsUsed.begin(), scene.scriptsUsed.end());
+    std::map<int, int> renumber;
+    for (int index : used) {
+        renumber[index] = static_cast<int>(ir.scripts.size());
+        const scripts::ScriptInfo& s = available[static_cast<size_t>(index)];
+        ir.scripts.push_back({s.name, s.header});
+    }
+    for (SceneIR& scene : ir.scenes) {
+        for (int& index : scene.scriptsUsed) index = renumber.at(index);
+        for (ObjectIR& object : scene.objects) {
+            for (ScriptUseIR& use : object.scripts) use.script = renumber.at(use.script);
+        }
+    }
+
     ir.modules.push_back("core");
+    if (ir.usesScripts()) ir.modules.push_back("input");  // scripts read the buttons
     for (const SceneIR& scene : ir.scenes) {
         if (scene.usesSprites()) {
             ir.modules.push_back("sprites");

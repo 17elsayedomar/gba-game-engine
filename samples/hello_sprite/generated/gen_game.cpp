@@ -20,6 +20,11 @@ void init() {
     scene_main::load();
 }
 
+void update() {
+    // The running scene "Main".
+    scene_main::update();
+}
+
 void vblank() {
     gbe::sprites::commit();
 }

@@ -131,29 +131,53 @@ std::string spriteLoads(const BuildIR& ir, const SceneIR& scene) {
     return join(blocks, "\n");
 }
 
+// Sets one object's script values in load(): one line per GBE_PROPERTY.
+std::string scriptValues(const BuildIR& ir, const ScriptUseIR& use) {
+    const ScriptIR& script = ir.scripts[static_cast<size_t>(use.script)];
+    std::vector<std::string> lines;
+    for (const PropertyValueIR& v : use.values) {
+        std::string note;
+        bool showText = v.text != v.expression;  // gbe::fixed::from_raw(576) -> also show "2.25"
+        if (showText && v.isDefault) {
+            note = "  // " + v.text + ", the script's default";
+        } else if (showText) {
+            note = "  // " + v.text;
+        } else if (v.isDefault) {
+            note = "  // the script's default";
+        }
+        lines.push_back("    " + use.instance + "." + v.name + " = " + v.expression + ";" + note);
+    }
+    // The heading must not depend on which values were changed, so that changing
+    // one value in the Inspector changes exactly one line of generated code.
+    std::string valuesText = use.values.empty()
+                                 ? "it has no GBE_PROPERTY values to set."
+                                 : "its GBE_PROPERTY values, as set in the editor's Inspector.";
+    return renderBlock("codegen/scene_object_script.tmpl", {{"script", script.name},
+                                                            {"values_text", valuesText},
+                                                            {"assignments", join(lines, "\n")}});
+}
+
 std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
     static constexpr const char* kShapeNames[3] = {"Square", "Wide", "Tall"};
     std::vector<std::string> blocks;
     for (const ObjectIR& o : scene.objects) {
-        std::string body;
+        std::vector<std::string> parts;
         if (o.sprite) {
             const AssetPlacement& p = scene.placements[static_cast<size_t>(o.sprite->placement)];
             const SpriteAssetIR& asset = ir.assets[static_cast<size_t>(p.asset)];
-            body = renderBlock("codegen/scene_object_sprite.tmpl",
-                               {{"asset_name", commentSafe(asset.name)},
-                                {"width", std::to_string(asset.data.width)},
-                                {"height", std::to_string(asset.data.height)},
-                                {"oam", std::to_string(o.sprite->oamIndex)},
-                                {"priority", std::to_string(o.sprite->priority)},
-                                {"x", std::to_string(o.x)},
-                                {"y", std::to_string(o.y)},
-                                {"tile", std::to_string(p.firstTile)},
-                                {"bank", std::to_string(p.bank)},
-                                {"shape", kShapeNames[asset.data.objSize.shape]},
-                                {"size", std::to_string(asset.data.objSize.size)}});
-        } else {
-            body = renderBlock("codegen/scene_object_empty.tmpl", {});
+            parts.push_back(renderBlock("codegen/scene_object_sprite.tmpl",
+                                        {{"asset_name", commentSafe(asset.name)},
+                                         {"width", std::to_string(asset.data.width)},
+                                         {"height", std::to_string(asset.data.height)},
+                                         {"oam", std::to_string(o.sprite->oamIndex)},
+                                         {"priority", std::to_string(o.sprite->priority)},
+                                         {"tile", std::to_string(p.firstTile)},
+                                         {"bank", std::to_string(p.bank)},
+                                         {"shape", kShapeNames[asset.data.objSize.shape]},
+                                         {"size", std::to_string(asset.data.objSize.size)}}));
         }
+        for (const ScriptUseIR& use : o.scripts) parts.push_back(scriptValues(ir, use));
+        std::string body = parts.empty() ? renderBlock("codegen/scene_object_empty.tmpl", {}) : join(parts, "\n");
         std::string parentNote;
         if (o.parentName) {
             parentNote = " Its Transform position is relative to its parent " + quoteName(*o.parentName) +
@@ -164,10 +188,74 @@ std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
             {{"rule", ruleComment("    ", "GameObject " + quoteName(o.name) + " (scene " + quoteName(scene.name) + ")")},
              {"x", std::to_string(o.x)},
              {"y", std::to_string(o.y)},
+             {"index", std::to_string(o.index)},
+             {"local_x", std::to_string(o.localX)},
+             {"local_y", std::to_string(o.localY)},
              {"parent_note", parentNote},
              {"body", body}}));
     }
     return join(blocks, "\n");
+}
+
+// "objects[1].x" or, for a child, "(objects[1].x + objects[0].x)": its screen position.
+std::string screenCoordinate(const ObjectIR& o, const char* axis) {
+    std::string sum = "objects[" + std::to_string(o.index) + "]." + axis;
+    if (o.ancestors.empty()) return sum;
+    for (int a : o.ancestors) sum += " + objects[" + std::to_string(a) + "]." + axis;
+    return "(" + sum + ")";
+}
+
+std::string placeSprites(const SceneIR& scene) {
+    std::vector<std::string> lines;
+    for (const ObjectIR& o : scene.objects) {
+        if (!o.sprite) continue;
+        lines.push_back("    gbe::sprites::set_position(" + std::to_string(o.sprite->oamIndex) + ",  // " +
+                        quoteName(o.name) + "\n        " + screenCoordinate(o, "x") + ".to_int(),\n        " +
+                        screenCoordinate(o, "y") + ".to_int());");
+    }
+    if (lines.empty()) return "";
+    return renderBlock("codegen/scene_place_sprites.tmpl", {{"lines", join(lines, "\n")}});
+}
+
+// The scene's variables: the objects table, one copy of each attached script, place_sprites().
+std::string sceneState(const BuildIR& ir, const SceneIR& scene) {
+    if (scene.objects.empty()) return "";
+    std::vector<std::string> instances;
+    for (const ObjectIR& o : scene.objects) {
+        for (const ScriptUseIR& use : o.scripts) {
+            const ScriptIR& script = ir.scripts[static_cast<size_t>(use.script)];
+            instances.push_back(renderBlock("codegen/scene_script_instance.tmpl", {{"script", script.name},
+                                                                                  {"object_name", commentSafe(o.name)},
+                                                                                  {"header", script.header},
+                                                                                  {"instance", use.instance}}));
+        }
+    }
+    return renderTemplate("codegen/scene_state.tmpl",
+                          {{"rule", ruleComment("", "Objects and scripts")},
+                           {"object_count", std::to_string(scene.objects.size())},
+                           {"instances", join(instances, "\n")},
+                           {"place_sprites", placeSprites(scene)}});
+}
+
+std::string scriptIncludes(const BuildIR& ir, const SceneIR& scene) {
+    if (!scene.usesScripts()) return "";
+    std::string out = "\n// Scripts used in this scene (yours, in scripts/).";
+    for (int index : scene.scriptsUsed) out += "\n#include \"../" + ir.scripts[static_cast<size_t>(index)].header + "\"";
+    return out;
+}
+
+std::string updateBody(const SceneIR& scene) {
+    if (!scene.usesScripts()) return renderBlock("codegen/scene_update_static.tmpl", {});
+    std::vector<std::string> calls;
+    for (const ObjectIR& o : scene.objects) {
+        for (const ScriptUseIR& use : o.scripts) {
+            calls.push_back("    " + use.instance + ".update(objects[" + std::to_string(o.index) + "]);  // " +
+                            quoteName(o.name));
+        }
+    }
+    return renderBlock("codegen/scene_update_scripts.tmpl",
+                       {{"calls", join(calls, "\n")},
+                        {"place", scene.usesSprites() ? "    place_sprites();" : ""}});
 }
 
 GeneratedFile emitSceneHeader(const SceneIR& scene) {
@@ -188,8 +276,12 @@ GeneratedFile emitSceneSource(const BuildIR& ir, const SceneIR& scene) {
     vars["r"] = std::to_string(scene.red5);
     vars["g"] = std::to_string(scene.green5);
     vars["b"] = std::to_string(scene.blue5);
+    vars["script_includes"] = scriptIncludes(ir, scene);
+    vars["state"] = sceneState(ir, scene);
     vars["sprite_loads"] = spriteLoads(ir, scene);
     vars["objects"] = objectBlocks(ir, scene);
+    vars["place_call"] = scene.usesSprites() ? renderBlock("codegen/scene_place_call.tmpl", {}) : "";
+    vars["update_body"] = updateBody(scene);
     vars["commit"] = scene.usesSprites() ? renderBlock("codegen/scene_commit.tmpl", {}) : "";
     vars["video_mode"] = std::to_string(scene.videoMode);
     vars["video_text"] = scene.usesSprites() ? "with the sprite layer on" : "with no layers in use yet";
@@ -217,12 +309,19 @@ GeneratedFile emitGameSource(const BuildIR& ir) {
     std::vector<std::string> optionalModules(ir.modules.begin(), ir.modules.end());
     optionalModules.erase(std::remove(optionalModules.begin(), optionalModules.end(), "core"), optionalModules.end());
     bool sprites = usesModule(ir, "sprites");
+    bool input = usesModule(ir, "input");
+    std::vector<std::string> includes;
+    if (input) includes.push_back("#include \"gbe/hw.hpp\"\n#include \"gbe/input.hpp\"");
+    if (sprites) includes.push_back("#include \"gbe/sprites.hpp\"");
     return {name, renderTemplate("codegen/game_cpp.tmpl",
                                  {{"banner", banner(name, "the project settings", "the project")},
                                   {"start_header", sceneHeaderName(start)},
                                   {"start_namespace", sceneNamespace(start)},
+                                  {"start_scene", commentSafe(start.name)},
+                                  {"runtime_includes", includes.empty() ? "" : "\n" + join(includes, "\n")},
                                   {"module_list", optionalModules.empty() ? "none besides core" : join(optionalModules, ", ")},
                                   {"module_inits", sprites ? "    gbe::sprites::init();" : ""},
+                                  {"input_update", input ? renderBlock("codegen/game_input_update.tmpl", {}) : ""},
                                   {"vblank_body", sprites ? "    gbe::sprites::commit();" : ""}})};
 }
 

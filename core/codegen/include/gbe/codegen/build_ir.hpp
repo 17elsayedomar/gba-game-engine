@@ -41,12 +41,37 @@ struct SpriteIR {
     int priority = 1;
 };
 
+// One script property's value for one object.
+struct PropertyValueIR {
+    std::string name;        // "speed"
+    std::string expression;  // C++: "gbe::fixed::from_raw(576)", "3", "true"
+    std::string text;        // readable: "2.25"
+    bool isDefault = true;   // not set in the scene: the script's default
+};
+
+// One Script component: a copy of the script's struct for this object.
+struct ScriptUseIR {
+    int script = 0;        // index into BuildIR::scripts
+    std::string instance;  // C++ variable: "player_player_controller"
+    std::vector<PropertyValueIR> values;  // every property, in the script's order
+};
+
 struct ObjectIR {
     std::string name;
-    int x = 0;  // screen position in pixels (parents already added)
+    int index = 0;   // entry in the scene's objects[] table (= hierarchy order)
+    int x = 0;       // screen position in pixels (parents already added)
     int y = 0;
+    int localX = 0;  // Transform position, relative to the parent
+    int localY = 0;
     std::optional<std::string> parentName;
+    std::vector<int> ancestors;  // objects[] entries of the parent, grandparent, ...
     std::optional<SpriteIR> sprite;
+    std::vector<ScriptUseIR> scripts;
+};
+
+struct ScriptIR {
+    std::string name;     // "PlayerController"
+    std::string header;   // "scripts/player_controller.hpp"
 };
 
 struct SceneIR {
@@ -58,16 +83,20 @@ struct SceneIR {
     int red5 = 0, green5 = 0, blue5 = 0;  // background color in GBA levels 0-31
     std::vector<AssetPlacement> placements;  // in order of first use
     std::vector<ObjectIR> objects;           // in hierarchy order
+    std::vector<int> scriptsUsed;            // BuildIR::scripts indexes used here, sorted
     bool usesSprites() const { return !placements.empty(); }
+    bool usesScripts() const { return !scriptsUsed.empty(); }
 };
 
 struct BuildIR {
     std::string projectName;
     std::string romTitle;
     std::vector<SpriteAssetIR> assets;  // sorted by path
+    std::vector<ScriptIR> scripts;      // scripts used by any scene, sorted by name
     std::vector<SceneIR> scenes;        // sorted by scene file path
     int startScene = 0;                 // index into scenes
-    std::vector<std::string> modules;   // runtime modules, e.g. {"core", "sprites"}
+    std::vector<std::string> modules;   // runtime modules, e.g. {"core", "input", "sprites"}
+    bool usesScripts() const { return !scripts.empty(); }
 };
 
 // Checks the project and makes all build decisions. Returns nothing (and adds

@@ -5,6 +5,7 @@
 #   common   diagnostics, canonical JSON writing, text helpers, file helpers
 #   model    project, scene and asset files (load, validate, save)
 #   assets   PNG -> GBA tiles and palettes
+#   scripts  reads the user's scripts/*.hpp: GBE_PROPERTY values (D-017)
 #   codegen  model -> Build IR -> generated/ C++ files (deterministic)
 #   build    runs make through devkitPro's MSYS2 shell, reads compiler errors
 #   editor   the editor's open document: edits, undo/redo, save (no Qt!)
@@ -48,6 +49,14 @@ add_custom_command(
     DEPENDS ${GBE_TEMPLATE_FILES} "${PROJECT_SOURCE_DIR}/cmake/embed_templates.cmake"
     COMMENT "Embedding code-generation templates")
 
+# Uses the runtime's property text parser (header only), so the editor and the
+# GBA read "1.5" with exactly the same code.
+add_library(gbe_scripts STATIC
+    scripts/src/scripts.cpp)
+target_include_directories(gbe_scripts PUBLIC scripts/include "${PROJECT_SOURCE_DIR}/runtime/include")
+target_link_libraries(gbe_scripts PUBLIC gbe_common)
+gbe_strict_warnings(gbe_scripts)
+
 add_library(gbe_codegen STATIC
     codegen/src/emit.cpp
     codegen/src/generate.cpp
@@ -56,7 +65,7 @@ add_library(gbe_codegen STATIC
     codegen/src/template.cpp
     "${GBE_EMBEDDED_TEMPLATES}")
 target_include_directories(gbe_codegen PUBLIC codegen/include)
-target_link_libraries(gbe_codegen PUBLIC gbe_model gbe_assets)
+target_link_libraries(gbe_codegen PUBLIC gbe_model gbe_assets gbe_scripts)
 gbe_strict_warnings(gbe_codegen)
 
 add_library(gbe_build STATIC
