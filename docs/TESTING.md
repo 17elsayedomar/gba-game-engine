@@ -143,6 +143,25 @@ the scene's backdrop.
       4. Double-click the red line → `broken.cpp` opens in your default program for `.cpp`
          files (Windows may ask which one to use).
       5. Delete `broken.cpp` (in Explorer), press F5 again → the build works again and mGBA starts.
+- **M2.1 scripts in the editor by hand** (acceptance 3; start `build\host\bin\Release\gbe_editor.exe`):
+  1. File > New Project: name `ScriptGame`, pick `C:\Users\13135\Documents`.
+  2. File > Import PNG → `samples\hello_sprite\assets\robot.png`; select it, "Add to Scene".
+     Select the robot object in the Hierarchy.
+  3. Inspector > Add Component > Script > New Script..., type `PlayerController`, OK →
+     Console has no error; `scripts\player_controller.hpp` and `.cpp` exist in the project
+     folder; the Inspector shows a Script group with a row `speed` = `1.5`. Hovering the field
+     shows "Pixels moved per frame while a direction is held".
+  4. Type `2.25` in `speed` and press Enter → the field shows `2.25`; the title gets a `*`;
+     Edit menu shows "Undo" with the name of the change (it names `speed`).
+  5. Ctrl+Z → `speed` shows `1.5`. Ctrl+Y → `speed` shows `2.25` again.
+  6. Type `0.1` in `speed` and press Enter → Console shows an error with the two closest
+     values (`0.09765625` and `0.1015625`), and the scene is not changed (no new undo step).
+     Write down what `speed` shows afterwards.
+  7. Set `speed` back to `2.25`, Ctrl+S, close the editor, reopen the project → `speed` is `2.25`.
+  8. Outside the editor, rename `scripts\player_controller.hpp` to `player_controller_old.hpp`,
+     select the robot → a red line "Script file missing: scripts/player_controller.hpp".
+     Rename it back and select the robot again → the red line is gone.
+  Result to report: which step failed and what you saw instead (exact text if possible).
 
 ## Recent results
 | Date | What | Result | Label |

@@ -116,7 +116,10 @@ is a rough order to be planned one at a time:
   (create, attach, set a value with undo) is done and unit-tested (7 new cases, 54 in
   total). The Inspector UI (Add Component > Script, value fields, New Script...) builds,
   but has not yet been clicked through in the running editor (acceptance 3).
-- Not done: the GUI check of the Script fields (3), the CLI commands, the golden test
+- Decided (Omar, 2026-12-03): a read-only "Generated code" panel (shows the `gen_*` files
+  of the current project, refreshed when the scene changes) is added inside M2.1, right
+  after the Script GUI check. It was in the brief ("source preview") but never scheduled.
+- Not done: the GUI check of the Script fields (3), the Generated code panel, the CLI commands, the golden test
   for `move_sprite` (4), the "only the value line changes" check (6), the console
   message for a compile error in a script (7), and the manual test (9).
 **Goal.** In the editor, attach a `PlayerController` script to the robot and press Play;
