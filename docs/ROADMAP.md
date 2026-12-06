@@ -112,16 +112,15 @@ is a rough order to be planned one at a time:
   cleanly). 48 unit cases pass.
 - Emulator movement test (acceptance 5) passes in `test_pipeline.py` (case move_sprite),
   with 3 and 30 frames of Right and a repeat run.
-- Editor (2026-12-03, uncommitted at the time of writing): the Document side of scripts
-  (create, attach, set a value with undo) is done and unit-tested (7 new cases, 54 in
-  total). The Inspector UI (Add Component > Script, value fields, New Script...) builds,
-  but has not yet been clicked through in the running editor (acceptance 3).
+- Editor (2026-12-03): Document script API + unit tests (7 cases; 54 total). Inspector
+  Script UI builds. 2026-12-06: Omar ran "M2.1 scripts in the editor by hand"; acceptance 3
+  passes (create, attach, set `speed`, undo/redo, save/reopen, missing-file label).
 - Decided (Omar, 2026-12-03): a read-only "Generated code" panel (shows the `gen_*` files
   of the current project, refreshed when the scene changes) is added inside M2.1, right
   after the Script GUI check. It was in the brief ("source preview") but never scheduled.
-- Not done: the GUI check of the Script fields (3), the Generated code panel, the CLI commands, the golden test
-  for `move_sprite` (4), the "only the value line changes" check (6), the console
-  message for a compile error in a script (7), and the manual test (9).
+- Not done: the Generated code panel, the CLI commands, the golden test for `move_sprite`
+  (4), the "only the value line changes" check (6), the console message for a compile
+  error in a script (7), and the manual Play/mGBA test (9).
 **Goal.** In the editor, attach a `PlayerController` script to the robot and press Play;
 in mGBA the D-pad moves the robot. The script's `speed` value appears in the Inspector,
 and changing it there changes the speed in the game, without editing code.

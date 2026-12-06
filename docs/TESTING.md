@@ -202,6 +202,7 @@ the scene's backdrop.
 | 2026-12-03 | **M2.1** `ctest` (unit + emulator pipeline test) | 2/2 pass | **Automatically tested**, **Emulator verified** (`hello_sprite` pipeline) |
 | 2026-12-03 | **M2.1** editor script support in `core/editor` (`availableScripts`, `createScript`, `addScript`, `setScriptValue` with undo) and new `tests/unit/test_editor_scripts.cpp` (7 cases: undo, bad value rejected, no overwrite, missing file, int/bool, one-line diff in the generated scene) | `gbe_tests` 54/54 cases, 1,335 assertions pass | **Automatically tested** |
 | 2026-12-03 | **M2.1** editor build with the Inspector Script UI (`editor/inspector_panel.*`: Add Component > Script, New Script..., value fields, missing-file label) | `gbe_editor` and `gbe_tests` build in Release with no errors or warnings shown; the UI itself has **not** been clicked through yet | Observed via shell (build only) |
+| 2026-12-06 | **M2.1** "scripts in the editor by hand" (Omar): New Script `PlayerController`, `speed` 2.25 with undo/redo, reject `0.1` (Console names closest values), save/reopen, missing-file red label | Steps 1–8 pass. After rejecting `0.1`, the field can still show `0.1` until focus leaves (scene not changed; Console error correct) | **Manually tested** |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations
