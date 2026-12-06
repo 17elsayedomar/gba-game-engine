@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <set>
+#include <stdexcept>
 
 #include "gbe/codegen/build_ir.hpp"
 #include "gbe/codegen/project_ops.hpp"
@@ -346,6 +347,17 @@ std::optional<ResourceUsage> Document::resources(Diagnostics& diags) const {
         return usage;
     }
     return std::nullopt;
+}
+
+std::optional<std::vector<codegen::GeneratedFile>> Document::previewGenerated(Diagnostics& diags) const {
+    auto ir = codegen::lowerProject(project_, diags);
+    if (!ir) return std::nullopt;
+    try {
+        return codegen::emitProject(*ir);
+    } catch (const std::logic_error& e) {
+        diags.error("", std::string("internal error in the code generator (please report it): ") + e.what());
+        return std::nullopt;
+    }
 }
 
 std::optional<codegen::GenerateResult> Document::generate(Diagnostics& diags) const {

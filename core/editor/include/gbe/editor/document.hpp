@@ -135,6 +135,9 @@ public:
 
     // --- Build ---
     std::optional<ResourceUsage> resources(Diagnostics& diags) const;
+    // The gen_* file texts for the current (possibly unsaved) state, without
+    // writing disk. Used by the Generated code panel. Sorted by file name.
+    std::optional<std::vector<codegen::GeneratedFile>> previewGenerated(Diagnostics& diags) const;
     // Writes generated/ from the current (possibly unsaved) state.
     std::optional<codegen::GenerateResult> generate(Diagnostics& diags) const;
     // The ROM that `make` produces (named after the Makefile's TARGET, which

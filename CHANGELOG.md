@@ -4,6 +4,13 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-06 — M2.1: Generated code panel
+- Read-only "Generated code" dock (tabbed with Console): file picker for each `gen_*`
+  file, simple C++ highlighting, refresh at most ~10/s from the unsaved scene.
+- `Document::previewGenerated`: same texts as a generate, without writing disk.
+- Omar verified Script Inspector steps (acceptance 3). `gbe_tests` 55 cases / 1,353
+  assertions.
+
 ### 2026-12-03 — M2.1 (part 2): editor support for scripts
 - `core/editor` Document: `availableScripts`, `createScript`, `addScript` and
   `setScriptValue` (parses the value like the generator and checks it; one undo step).

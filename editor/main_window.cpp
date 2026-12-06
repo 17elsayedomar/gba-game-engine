@@ -18,6 +18,7 @@
 #include "editor_state.hpp"
 #include "gbe/build/locations.hpp"
 #include "gbe/codegen/project_ops.hpp"
+#include "generated_code_panel.hpp"
 #include "hierarchy_panel.hpp"
 #include "inspector_panel.hpp"
 #include "play_controller.hpp"
@@ -53,6 +54,9 @@ MainWindow::MainWindow(EditorState* state, PlayController* play)
     QDockWidget* resourcesDock = addDock(this, "Resources", new ResourcesPanel(state_), Qt::RightDockWidgetArea);
     splitDockWidget(inspectorDock, resourcesDock, Qt::Vertical);
     QDockWidget* consoleDock = addDock(this, "Console", new ConsolePanel(state_), Qt::BottomDockWidgetArea);
+    QDockWidget* generatedDock = addDock(this, "Generated code", new GeneratedCodePanel(state_), Qt::BottomDockWidgetArea);
+    tabifyDockWidget(consoleDock, generatedDock);
+    consoleDock->raise();  // keep Console on top; Generated code is one click away
     // Dock sizes only stick once the window has its final size.
     QTimer::singleShot(0, this, [=, this] {
         resizeDocks({hierarchyDock, inspectorDock}, {240, 300}, Qt::Horizontal);

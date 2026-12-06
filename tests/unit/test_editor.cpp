@@ -167,6 +167,21 @@ TEST_CASE("M1.3 acceptance 6: moving to (150, 90) changes only the position line
     CHECK(changed[2] == "        .y = 90,");
 }
 
+TEST_CASE("Generated code preview matches what generate would write, without touching disk") {
+    test::TempDir dir;
+    Document doc = openCopyOfSample(dir.path());
+    Diagnostics diags;
+    auto preview = doc.previewGenerated(diags);
+    REQUIRE_MESSAGE(preview, diags.format());
+    REQUIRE(doc.generate(diags));
+    auto onDisk = test::readTree(dir.path() / "generated");
+    REQUIRE(preview->size() == onDisk.size());
+    for (const auto& file : *preview) {
+        REQUIRE_MESSAGE(onDisk.count(file.name), file.name);
+        CHECK_MESSAGE(onDisk.at(file.name) == file.content, file.name);
+    }
+}
+
 TEST_CASE("M1.3 acceptance 9: resource usage of the sample scene") {
     test::TempDir dir;
     Document doc = openCopyOfSample(dir.path());

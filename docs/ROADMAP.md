@@ -118,9 +118,12 @@ is a rough order to be planned one at a time:
 - Decided (Omar, 2026-12-03): a read-only "Generated code" panel (shows the `gen_*` files
   of the current project, refreshed when the scene changes) is added inside M2.1, right
   after the Script GUI check. It was in the brief ("source preview") but never scheduled.
-- Not done: the Generated code panel, the CLI commands, the golden test for `move_sprite`
-  (4), the "only the value line changes" check (6), the console message for a compile
-  error in a script (7), and the manual Play/mGBA test (9).
+- Generated code panel (2026-12-06): read-only dock tabbed with Console; shows every
+  `gen_*` file from the in-memory scene (debounced refresh). Unit test: preview text
+  matches what `generate` would write.
+- Not done: the CLI commands, the golden test for `move_sprite` (4), the "only the
+  value line changes" check (6), the console message for a compile error in a script
+  (7), and the manual Play/mGBA test (9).
 **Goal.** In the editor, attach a `PlayerController` script to the robot and press Play;
 in mGBA the D-pad moves the robot. The script's `speed` value appears in the Inspector,
 and changing it there changes the speed in the game, without editing code.

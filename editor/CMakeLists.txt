@@ -19,6 +19,7 @@ add_executable(gbe_editor WIN32
     assets_panel.cpp assets_panel.hpp
     console_panel.cpp console_panel.hpp
     resources_panel.cpp resources_panel.hpp
+    generated_code_panel.cpp generated_code_panel.hpp
     play_controller.cpp play_controller.hpp)
 target_link_libraries(gbe_editor PRIVATE gbe_editor_core gbe_build Qt6::Widgets)
 gbe_strict_warnings(gbe_editor)
