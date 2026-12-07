@@ -4,6 +4,11 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-06 — M2.2 planned
+- ROADMAP: M2.2 = simple animation (multi-frame sheets + Frame) and grid spritesheet
+  unpack into individual assets (Alfred-style). Connected-region unpack stays Phase 3.
+  Sprite asset refs / object links deferred. Omar: start with this scope; faster pace later.
+
 ### 2026-12-06 — M2.1 done
 - Omar confirmed Play on `move_sprite` (mGBA ~1.14 s warm) and a script compile error
   in the Console (`scripts/player_controller.cpp:…: error`). Acceptances 1–9 met.

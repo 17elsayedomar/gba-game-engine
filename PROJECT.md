@@ -31,8 +31,8 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 | Item | Value |
 |---|---|
 | Phase | **Phase 2 — Interaction and scripts** (M2.1 ✅; M2.2 next) |
-| Milestone | M2.1 ✅ buttons, movement, first user script (Omar Play/mGBA + Console error 2026-12-06). Phase 2 started |
-| State | M2.1 complete. Next: plan M2.2 with Omar (more script value types / simple animation) — `docs/ROADMAP.md` |
+| Milestone | M2.2 🟨 simple animation + grid spritesheet unpack (confirmed 2026-12-06) |
+| State | M2.2 planned: multi-frame sheets, Frame in Inspector/runtime, grid unpack into individual sprites; sprite asset refs / object links deferred. First slice next — `docs/ROADMAP.md` |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 

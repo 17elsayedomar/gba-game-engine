@@ -93,15 +93,15 @@ whole steps, hand tool and scrollbars. Asset deletion and drag-to-create come la
 User scripts + `GBE_PROPERTY` scanner, input, movement, Inspector-exposed properties,
 basic camera, AABB collision, sample scripts, independent source export.
 
-Split into small milestones like Phase 1. Only M2.1 is planned in detail; the rest
-is a rough order to be planned one at a time:
-- **M2.1** buttons, movement and the first user script (below);
-- **M2.2** more script values (sprite references, whole numbers, links between objects) and
-  showing several frames of a sprite (simple animation);
+Split into small milestones like Phase 1. Plan one milestone in detail before starting it.
+- **M2.1** ✅ buttons, movement and the first user script;
+- **M2.2** simple animation (multi-frame sheets) + grid spritesheet unpack (below);
 - **M2.3** camera and a world larger than the screen;
 - **M2.4** box collision (AABB) between objects;
 - **M2.5** exporting a project as plain source code that builds without the engine
   installed, plus sample scripts.
+- Later (was listed under M2.2 earlier): sprite *asset* references and object links in
+  `GBE_PROPERTY` (int/bool already shipped in M2.1).
 
 ### M2.1 — Buttons, movement, first user script  ✅ (2026-12-06; Omar Play/mGBA + compile-error Console)
 **Result:** Acceptances 1–9 met. Runtime (`fixed`, `input`), scanner, Script component,
@@ -183,9 +183,55 @@ void PlayerController::update(gbe::Object& self) {
   `move_sprite` passes: 3 frames of Right → x 104; 30 frames → x 145; two runs identical.
   Writing the hardware register is ignored by mGBA, so the engine has no test code.
 
+### M2.2 — Simple animation + grid spritesheet unpack  🟨 (confirmed by Omar 2026-12-06)
+**Goal.** Import a sheet of same-size frames; show them in order (or set the frame from
+a script / the Inspector). Optionally **unpack** a sheet into separate sprite assets
+(like Alfred's Spritesheet Unpacker), so each cell can be used on its own. Pace: start
+here; later milestones may be larger when Omar asks to speed up.
+
+**Parts:**
+- *Assets:*
+  - A sprite `.meta` can store frame size (e.g. 16×16) and frame count for a sheet, or
+    stay a single-frame sprite (today's behavior).
+  - Converter: cut the PNG into frames of that size; each frame must be a legal GBA
+    OBJ size. Shared palette across frames of one sheet.
+  - **Unpack (grid):** given cell width/height (and optional padding/margin later if
+    needed), write one PNG + `.meta` per non-empty cell into `assets/`. The original
+    sheet stays unless the user deletes it. Connected-region / auto-detect unpack
+    stays in Phase 3.
+- *Runtime / generated:*
+  - Each object with a sprite has a current frame index (whole number). Changing it
+    picks the matching tile block in OAM for that sprite.
+  - Scripts can already expose `int` (M2.1); a tiny sample script or the SpriteRenderer
+    field drives the frame.
+- *Editor:*
+  - SpriteRenderer: Frame field (and clear feedback when out of range).
+  - Assets: action to unpack the selected sheet (dialog: cell size).
+  - Viewport / Play show the current frame.
+- *Sample + tests:* e.g. `samples/anim_sprite` (or extend `move_sprite`) with a short
+  cycle; unit tests for convert/unpack; emulator check that the OAM tile index changes
+  across frames.
+
+**Accept (draft):**
+1. Single-frame sprites still import and build exactly as in M2.1 (no regression).
+2. A sheet with N equal cells imports; Frame 0..N-1 draws the right picture; illegal
+   cell sizes are errors with a clear message.
+3. Unpack with a chosen cell size creates N (or fewer, if skipping empty) individual
+   sprites; each builds alone; original sheet unchanged.
+4. Inspector Frame is undoable; out-of-range values are rejected or clamped with a
+   clear message (decide in implementation, document the choice).
+5. Sample + golden/emulator: after K frames of “advance frame”, OAM uses the expected
+   tile index; two runs match.
+6. Manual (Omar): see animation in mGBA; unpack a sheet in the editor and place one
+   of the new sprites.
+
+**Not in M2.2:** object links, sprite asset refs in scripts, animation *clips*
+(fps / ping-pong as a built-in), connected-region unpack, camera, collision.
+
 ## Phase 3 — Graphics and level tools ⬜
-Sprite-sheet splitter (grid + connected-region detection with manual correction),
-pixel editor, palette editor, animation, tilesets, tilemaps, asset optimization.
+Connected-region spritesheet detection with manual correction (grid unpack moved up
+to M2.2), pixel editor, palette editor, richer animation clips, tilesets, tilemaps,
+asset optimization.
 
 ## Phase 4 — Reusable authoring ⬜
 Prefabs (nested, variants, overrides), custom components, data assets, state machines, events.
