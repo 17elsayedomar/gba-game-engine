@@ -50,6 +50,8 @@ std::optional<Point> localPosition(const model::GameObject& object);
 Point worldPosition(const model::Scene& scene, const model::GameObject& object);
 // The asset ID a SpriteRenderer shows, or "" when there is none.
 std::string spriteOf(const model::GameObject& object);
+// SpriteRenderer "frame" (0 if missing or not a SpriteRenderer).
+int frameOf(const model::GameObject& object);
 
 // --- What the scene uses of the GBA's sprite hardware -----------------------------
 // Computed with the same planning the code generator uses, so the numbers are
@@ -87,8 +89,10 @@ public:
                       Diagnostics& diags);
     bool removeComponent(const std::string& objectId, const std::string& componentId, Diagnostics& diags);
     // Sets one field of a component, e.g. "priority" = 2 or "sprite" = "ast_...".
+    // For SpriteRenderer "frame", out-of-range values are rejected (no clamp) with a
+    // message on `diags`. Changing "sprite" clamps "frame" down if it no longer fits.
     bool setComponentField(const std::string& objectId, const std::string& componentId, const std::string& key,
-                           const nlohmann::json& value, int session);
+                           const nlohmann::json& value, int session, Diagnostics& diags);
 
     // --- Scripts (D-017). Scripts are read from scripts/ each time they are asked for. ---
     std::vector<scripts::ScriptInfo> availableScripts(Diagnostics& diags) const;

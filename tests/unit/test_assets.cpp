@@ -82,3 +82,45 @@ TEST_CASE("transparency, sizes and non-PNG files") {
     CHECK(assets::objSizeFor(8, 32)->size == 1);
     CHECK_FALSE(assets::objSizeFor(64, 8));
 }
+
+TEST_CASE("M2.2: a sheet is cut into frames with one shared palette") {
+    test::TempDir dir;
+    // 16x8 sheet = two 8x8 frames. Left: opaque red. Right: opaque green.
+    // They share one palette (red then green in first-appearance order).
+    std::vector<std::uint8_t> rgba(16 * 8 * 4, 0);
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            std::uint8_t* p = &rgba[(y * 16 + x) * 4];
+            p[3] = 255;
+            if (x < 8) {
+                p[0] = 248;  // red (GBA level 31)
+            } else {
+                p[1] = 248;  // green
+            }
+        }
+    }
+    test::writePng(dir.path() / "walk.png", 16, 8, rgba);
+
+    Diagnostics diags;
+    auto sprite = assets::convertSpriteFile(dir.path() / "walk.png", "assets/walk.png", diags, 8, 8);
+    REQUIRE_MESSAGE(sprite, diags.format());
+    CHECK(sprite->width == 8);
+    CHECK(sprite->height == 8);
+    CHECK(sprite->frameCount == 2);
+    CHECK(sprite->tilesPerFrame() == 1);
+    CHECK(sprite->tileCount() == 2);
+    CHECK(sprite->colorCount == 2);
+    CHECK(sprite->palette[1] == 0x001F);  // red BGR555
+    CHECK(sprite->palette[2] == 0x03E0);  // green
+    // Frame 0: every pixel index 1. Frame 1: every pixel index 2.
+    CHECK(sprite->tiles[0] == 0x11111111);
+    CHECK(sprite->tiles[8] == 0x22222222);
+
+    Diagnostics bad;
+    CHECK_FALSE(assets::convertSpriteFile(dir.path() / "walk.png", "assets/walk.png", bad, 8, 16));
+    CHECK(bad.format().find("does not divide evenly") != std::string::npos);
+
+    Diagnostics size;
+    CHECK_FALSE(assets::convertSpriteFile(dir.path() / "walk.png", "assets/walk.png", size, 12, 8));
+    CHECK(size.format().find("not a GBA sprite size") != std::string::npos);
+}

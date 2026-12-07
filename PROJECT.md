@@ -32,7 +32,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 |---|---|
 | Phase | **Phase 2 — Interaction and scripts** (M2.1 ✅; M2.2 next) |
 | Milestone | M2.2 🟨 simple animation + grid spritesheet unpack (confirmed 2026-12-06) |
-| State | M2.2 planned: multi-frame sheets, Frame in Inspector/runtime, grid unpack into individual sprites; sprite asset refs / object links deferred. First slice next — `docs/ROADMAP.md` |
+| State | M2.2 in progress: sheet convert + Inspector/viewport Frame done. Next: runtime/script frame, grid unpack, sample — `docs/ROADMAP.md` |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -219,3 +219,7 @@ assistant except mouse drag/snap. `proto_core` 13/13 tests passing; prototype me
   Omar chose Phase 2 starting with buttons, movement and a user script. Wrote the
   M2.1 plan (ROADMAP) and proposed D-016 and D-017; Omar confirmed the plan and
   accepted both.
+- **2026-12-06** — M2.1 closed (Omar Play/mGBA + Console). M2.2 planned (animation +
+  grid unpack). First slice: `frameWidth`/`frameHeight` on `.meta`, sheet converter,
+  generate Frame→tile. Second: Inspector Frame (reject out of range) + viewport shows
+  that frame. Next: runtime/script frame, unpack, sample + emulator.

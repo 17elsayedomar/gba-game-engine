@@ -40,6 +40,7 @@ struct CheckedObject {
     const model::Component* spriteRenderer = nullptr;
     std::string spriteAsset;
     int priority = 1;
+    int frame = 0;
     std::vector<ScriptUseIR> scripts;  // `script` = index into the scanned scripts
 };
 
@@ -121,7 +122,7 @@ public:
                     out.placements.push_back({asset, nextTile, static_cast<int>(out.placements.size())});
                     nextTile += ir_.assets[static_cast<size_t>(asset)].data.tileCount();
                 }
-                o.sprite = SpriteIR{nextOam++, it->second, c.priority};
+                o.sprite = SpriteIR{nextOam++, it->second, c.priority, c.frame};
 
                 const assets::ConvertedSprite& data = ir_.assets[static_cast<size_t>(asset)].data;
                 bool offScreen = o.x >= 240 || o.y >= 160 || o.x + data.width <= 0 || o.y + data.height <= 0;
@@ -213,6 +214,7 @@ private:
             } else if (c.type == "SpriteRenderer") {
                 out.spriteRenderer = &c;
                 checkFieldNames(c, {"frame", "priority", "sprite"}, where);
+                int asset = -1;
                 auto sprite = c.fields.find("sprite");
                 if (sprite == c.fields.end() || !sprite->is_string()) {
                     error("\"sprite\" of " + where + " must be the ID of an imported sprite");
@@ -221,10 +223,22 @@ private:
                           ", which is not an imported asset of this project");
                 } else {
                     out.spriteAsset = sprite->get<std::string>();
+                    asset = assetIndex_.at(out.spriteAsset);
                 }
-                if (auto frame = intField(c.fields, "frame", 0, where); frame && *frame != 0) {
-                    error("\"frame\" of " + where + " is " + std::to_string(*frame) +
-                          "; sprite sheets with several frames come in Phase 3, use 0");
+                if (auto frame = intField(c.fields, "frame", 0, where)) {
+                    if (*frame < 0) {
+                        error("\"frame\" of " + where + " must be 0 or higher");
+                    } else if (asset >= 0) {
+                        const int frameCount = ir_.assets[static_cast<size_t>(asset)].data.frameCount;
+                        if (*frame >= frameCount) {
+                            error("\"frame\" of " + where + " is " + std::to_string(*frame) + ", but " +
+                                  ir_.assets[static_cast<size_t>(asset)].path + " has only " +
+                                  std::to_string(frameCount) + (frameCount == 1 ? " frame" : " frames") +
+                                  " (indexes 0-" + std::to_string(frameCount - 1) + ")");
+                        } else {
+                            out.frame = *frame;
+                        }
+                    }
                 }
                 if (auto priority = intField(c.fields, "priority", 1, where)) {
                     if (*priority < 0 || *priority > 3) {
@@ -357,7 +371,8 @@ std::optional<BuildIR> lowerProject(const model::Project& project, Diagnostics& 
     std::map<std::string, int> assetIndex;
     std::set<std::string> assetNames;
     for (const model::AssetMeta& meta : project.assets) {
-        auto data = assets::convertSpriteFile(project.root / meta.path, meta.path, diags);
+        auto data = assets::convertSpriteFile(project.root / meta.path, meta.path, diags, meta.frameWidth,
+                                              meta.frameHeight);
         if (!data) {
             ok = false;
             continue;

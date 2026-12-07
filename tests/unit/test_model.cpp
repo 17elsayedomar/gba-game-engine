@@ -38,7 +38,36 @@ TEST_CASE("M1.2 acceptance 3: load -> save of a scene is byte-identical") {
     std::string metaText = test::read(test::sampleDir() / "assets" / "robot.png.meta");
     auto meta = model::parseAssetMeta(metaText, "assets/robot.png.meta", diags);
     REQUIRE(meta);
+    CHECK(meta->frameWidth == 0);
+    CHECK(meta->frameHeight == 0);
     CHECK(model::serializeAssetMeta(*meta) == metaText);
+}
+
+TEST_CASE("M2.2: sprite .meta may store a frame grid") {
+    const std::string sheetMeta =
+        "{\n"
+        "  \"bpp\": 4,\n"
+        "  \"format\": \"gbe.asset\",\n"
+        "  \"formatVersion\": 1,\n"
+        "  \"frameHeight\": 16,\n"
+        "  \"frameWidth\": 16,\n"
+        "  \"id\": \"ast_00000000000000aa\",\n"
+        "  \"type\": \"sprite\"\n"
+        "}\n";
+    Diagnostics diags;
+    auto meta = model::parseAssetMeta(sheetMeta, "assets/walk.png.meta", diags);
+    REQUIRE_MESSAGE(meta, diags.format());
+    CHECK(meta->frameWidth == 16);
+    CHECK(meta->frameHeight == 16);
+    CHECK(meta->hasFrameGrid());
+    CHECK(model::serializeAssetMeta(*meta) == sheetMeta);
+
+    Diagnostics half;
+    CHECK_FALSE(model::parseAssetMeta(
+        "{\n  \"bpp\": 4,\n  \"format\": \"gbe.asset\",\n  \"formatVersion\": 1,\n"
+        "  \"frameWidth\": 16,\n  \"id\": \"ast_00000000000000ab\",\n  \"type\": \"sprite\"\n}\n",
+        "assets/bad.png.meta", half));
+    CHECK(half.format().find("both \"frameWidth\" and \"frameHeight\"") != std::string::npos);
 }
 
 TEST_CASE("scene loading is strict and names the problem") {

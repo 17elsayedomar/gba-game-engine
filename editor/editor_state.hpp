@@ -53,8 +53,8 @@ public:
     const std::string& selected() const { return selected_; }
     void select(const std::string& objectId);
 
-    // The sprite as the GBA shows it, ready to draw. Null pixmap if unusable.
-    QPixmap pixmapFor(const std::string& assetId);
+    // One frame of the sprite as the GBA shows it. Null pixmap if unusable.
+    QPixmap pixmapFor(const std::string& assetId, int frame = 0);
 
     void log(LogLevel level, const QString& text);
     void report(const gbe::Diagnostics& diags);

@@ -307,7 +307,8 @@ std::optional<AssetMeta> parseAssetMeta(std::string_view text, const std::string
     auto root = parseRoot(text, file, diags);
     if (!root) return std::nullopt;
     if (!checkFormat(*root, "gbe.asset", kAssetFormatVersion, file, diags)) return std::nullopt;
-    bool ok = checkKeys(*root, {"bpp", "format", "formatVersion", "id", "type"}, file, "the asset", diags);
+    bool ok = checkKeys(*root, {"bpp", "format", "formatVersion", "frameHeight", "frameWidth", "id", "type"},
+                        file, "the asset", diags);
     auto id = getId(*root, "ast", file, "the asset", diags);
     auto type = getString(*root, "type", file, "the asset", diags);
     auto bpp = getInt(*root, "bpp", file, "the asset", diags);
@@ -320,19 +321,48 @@ std::optional<AssetMeta> parseAssetMeta(std::string_view text, const std::string
         diags.error(file, "\"bpp\" must be 4 (16-color sprites); 8bpp comes later");
         return std::nullopt;
     }
+
+    const bool hasW = root->contains("frameWidth");
+    const bool hasH = root->contains("frameHeight");
+    if (hasW != hasH) {
+        diags.error(file, "set both \"frameWidth\" and \"frameHeight\" for a sprite sheet, or omit both "
+                          "for a single-frame sprite");
+        return std::nullopt;
+    }
+    int frameWidth = 0;
+    int frameHeight = 0;
+    if (hasW) {
+        auto fw = getInt(*root, "frameWidth", file, "the asset", diags);
+        auto fh = getInt(*root, "frameHeight", file, "the asset", diags);
+        if (!fw || !fh) return std::nullopt;
+        if (*fw <= 0 || *fh <= 0) {
+            diags.error(file, "\"frameWidth\" and \"frameHeight\" must be positive (the size of one cell)");
+            return std::nullopt;
+        }
+        frameWidth = static_cast<int>(*fw);
+        frameHeight = static_cast<int>(*fh);
+    }
+
     AssetMeta meta;
     meta.id = *id;
     meta.type = *type;
     meta.bpp = static_cast<int>(*bpp);
+    meta.frameWidth = frameWidth;
+    meta.frameHeight = frameHeight;
     return meta;
 }
 
 std::string serializeAssetMeta(const AssetMeta& meta) {
+    // Omit frame size when unused so existing single-frame .meta files stay byte-identical.
     json root = {{"bpp", meta.bpp},
                  {"format", "gbe.asset"},
                  {"formatVersion", kAssetFormatVersion},
                  {"id", meta.id},
                  {"type", meta.type}};
+    if (meta.hasFrameGrid()) {
+        root["frameWidth"] = meta.frameWidth;
+        root["frameHeight"] = meta.frameHeight;
+    }
     return writeCanonicalJson(root);
 }
 

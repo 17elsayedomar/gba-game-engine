@@ -157,8 +157,11 @@ MyGame/
 - Scene keys: as in the example plus `backgroundColor` (`"#RRGGBB"`, the backdrop).
   Only `profile: "tiled2d"` and `videoMode: 0` are accepted so far.
 - Components: `Transform` (`position` `[x, y]` or `[x, y, z]`, relative to the parent)
-  and `SpriteRenderer` (`sprite` asset ID, `frame` 0, `priority` 0–3, default 1).
-- Sprite `.meta`: `id`, `type: "sprite"`, `bpp: 4`; the PNG is the file next to it.
+  and `SpriteRenderer` (`sprite` asset ID, `frame` ≥ 0 within the asset's frame
+  count, `priority` 0–3, default 1).
+- Sprite `.meta`: `id`, `type: "sprite"`, `bpp: 4`; optional `frameWidth` +
+  `frameHeight` for a sheet (equal cells, row-major). Omit both for one frame.
+  The PNG is the file next to the `.meta`.
 - Loading is strict: unknown keys, floats, malformed IDs, duplicate IDs and a missing
   start scene are errors that name the file. Saving uses canonical JSON (sorted keys,
   2-space indent, short number arrays on one line, LF, final newline).

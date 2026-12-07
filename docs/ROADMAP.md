@@ -184,6 +184,11 @@ void PlayerController::update(gbe::Object& self) {
   Writing the hardware register is ignored by mGBA, so the engine has no test code.
 
 ### M2.2 — Simple animation + grid spritesheet unpack  🟨 (confirmed by Omar 2026-12-06)
+**Progress (2026-12-06):** `.meta` frame grid + converter + generate Frame→tile +
+Inspector Frame (undoable, reject out of range) + viewport shows that frame. Remaining:
+runtime/script frame changes, grid unpack, sample + emulator check.
+**Decision:** Inspector rejects out-of-range Frame (does not clamp); changing Sprite
+resets Frame to 0 when the old index no longer fits.
 **Goal.** Import a sheet of same-size frames; show them in order (or set the frame from
 a script / the Inspector). Optionally **unpack** a sheet into separate sprite assets
 (like Alfred's Spritesheet Unpacker), so each cell can be used on its own. Pace: start

@@ -253,12 +253,62 @@ TEST_CASE("field edits merge per session and are undoable") {
     std::string player = playerId(doc);
     const std::string renderer = editor::findComponent(*editor::findObject(doc.scene(), player), "SpriteRenderer")->id;
     int session = doc.newSession();
-    doc.setComponentField(player, renderer, "priority", 2, session);
-    doc.setComponentField(player, renderer, "priority", 3, session);
+    Diagnostics diags;
+    doc.setComponentField(player, renderer, "priority", 2, session, diags);
+    doc.setComponentField(player, renderer, "priority", 3, session, diags);
     CHECK(editor::findComponent(*editor::findObject(doc.scene(), player), "SpriteRenderer")->fields["priority"] == 3);
     doc.undo();
     CHECK(editor::findComponent(*editor::findObject(doc.scene(), player), "SpriteRenderer")->fields["priority"] == 1);
     CHECK_FALSE(doc.canUndo());
+}
+
+TEST_CASE("M2.2: Inspector Frame is undoable and rejects out-of-range values") {
+    test::TempDir dir;
+    Document doc = openCopyOfSample(dir.path());
+    // Two 8x8 frames (red | green), same sheet as the converter tests.
+    std::vector<std::uint8_t> rgba(16 * 8 * 4, 0);
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            std::uint8_t* p = &rgba[(y * 16 + x) * 4];
+            p[3] = 255;
+            if (x < 8) p[0] = 248;
+            else p[1] = 248;
+        }
+    }
+    test::writePng(dir.path() / "assets" / "walk.png", 16, 8, rgba);
+    test::write(dir.path() / "assets" / "walk.png.meta",
+                "{\n  \"bpp\": 4,\n  \"format\": \"gbe.asset\",\n  \"formatVersion\": 1,\n"
+                "  \"frameHeight\": 8,\n  \"frameWidth\": 8,\n"
+                "  \"id\": \"ast_00000000000000f1\",\n  \"type\": \"sprite\"\n}\n");
+    // Reload so the new asset is in the project list.
+    Diagnostics openDiags;
+    auto reopened = Document::open(dir.path(), openDiags);
+    REQUIRE_MESSAGE(reopened, openDiags.format());
+    doc = std::move(*reopened);
+
+    std::string player = playerId(doc);
+    const std::string renderer = editor::findComponent(*editor::findObject(doc.scene(), player), "SpriteRenderer")->id;
+    Diagnostics diags;
+    REQUIRE(doc.setComponentField(player, renderer, "sprite", "ast_00000000000000f1", 0, diags));
+    REQUIRE(doc.setComponentField(player, renderer, "frame", 1, 0, diags));
+    CHECK(editor::frameOf(*editor::findObject(doc.scene(), player)) == 1);
+    doc.undo();  // frame back to 0
+    CHECK(editor::frameOf(*editor::findObject(doc.scene(), player)) == 0);
+
+    Diagnostics bad;
+    CHECK_FALSE(doc.setComponentField(player, renderer, "frame", 2, 0, bad));
+    CHECK(bad.format().find("has only 2 frames") != std::string::npos);
+    CHECK(editor::frameOf(*editor::findObject(doc.scene(), player)) == 0);
+
+    // Frame 1 of the sheet must decode to green (palette index 2), not red.
+    const assets::ConvertedSprite* walk = doc.sprite("ast_00000000000000f1");
+    REQUIRE(walk);
+    assets::Image frame1 = assets::toImage(*walk, 1);
+    REQUIRE(frame1.width == 8);
+    CHECK(frame1.rgba[0] == 0);
+    CHECK(frame1.rgba[1] == 255);  // green expanded from 31
+    CHECK(frame1.rgba[2] == 0);
+    CHECK(frame1.rgba[3] == 255);
 }
 
 TEST_CASE("the viewport preview shows exactly the GBA colors of the converted sprite") {

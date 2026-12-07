@@ -367,3 +367,36 @@ and you never need a decimal point.
 
 **Terms.** This format is called **24.8 fixed-point** (24 bits for the whole part,
 8 bits for the fraction).
+
+---
+
+## 6. Sprite sheets (several pictures in one PNG)
+
+**Problem.** A walk cycle is many similar pictures. Importing each as its own file
+is tedious, and each file would get its own 16-color palette bank on the GBA
+(we only have 16 banks).
+
+**Idea.** Put the pictures in a grid in one PNG — a **sprite sheet**. Tell the
+engine the size of one cell (`frameWidth` × `frameHeight` in the `.meta`). The
+converter cuts the sheet into **frames**, builds **one shared palette**, and
+stores every frame's tiles one after another. The SpriteRenderer's `frame` picks
+which block of tiles the hardware shows.
+
+**Analogy.** A flip-book: one stack of pages (the sheet), and a page number (the
+frame index) that says which drawing you see right now.
+
+**Tiny example.** A 32×16 PNG with `frameWidth`/`frameHeight` 16 → two 16×16
+frames. Frame 0 uses tiles 0–3; frame 1 uses tiles 4–7 (each 16×16 needs four
+8×8 tiles).
+
+**In our engine.** Omit the frame keys for a normal one-picture sprite. Set both
+for a sheet. The Inspector's **Frame** field picks which cell to show (undoable;
+out of range is rejected, not clamped). The viewport uses the same frame. Generate
+maps Frame to the OAM tile index. (Unpacking a sheet into separate assets, and
+changing the frame every update from a script, are still coming in M2.2.)
+
+**Terms.** *Frame* = one cell. *Sprite sheet* / *atlas* = the whole grid PNG.
+*OAM tile index* = which 8×8 tile block that sprite entry starts at.
+
+**Where.** `.meta` in `core/model`; cutting in `core/assets/sprite_converter`;
+`frame` → tile in `core/codegen`; Inspector/viewport in `editor/`.

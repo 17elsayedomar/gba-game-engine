@@ -57,8 +57,15 @@ struct AssetMeta {
     std::string id;  // "ast_..."
     std::string type = "sprite";
     int bpp = 4;  // bits per pixel; only 4 is supported so far
+    // Optional sprite-sheet grid. Both 0 = the whole PNG is one frame (usual case).
+    // Both set = cut the PNG into cells of that size (row-major). Frame count comes
+    // from the image size ÷ cell size; it is not stored in the .meta.
+    int frameWidth = 0;
+    int frameHeight = 0;
 
     std::string path;  // project-relative path of the image; not stored in the file
+
+    bool hasFrameGrid() const { return frameWidth > 0 && frameHeight > 0; }
 };
 
 struct ProjectSettings {

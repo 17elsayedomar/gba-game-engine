@@ -132,7 +132,58 @@ TEST_CASE("scene mistakes are reported with the file and the object") {
 
     test::write(scene, original);
     edit(scene, "\"frame\": 0", "\"frame\": 2");
-    CHECK(generateErrors(dir.path()).find("\"frame\" of SpriteRenderer") != std::string::npos);
+    std::string frameErrors = generateErrors(dir.path());
+    CHECK(frameErrors.find("\"frame\" of SpriteRenderer") != std::string::npos);
+    CHECK(frameErrors.find("has only 1 frame") != std::string::npos);
+}
+
+TEST_CASE("M2.2: a sheet asset loads every frame's tiles and honors SpriteRenderer frame") {
+    test::TempDir dir;
+    test::copyProject(test::sampleDir(), dir.path());
+    // Two 8x8 frames side by side (red then green), same layout as test_assets.
+    std::vector<std::uint8_t> rgba(16 * 8 * 4, 0);
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            std::uint8_t* p = &rgba[(y * 16 + x) * 4];
+            p[3] = 255;
+            if (x < 8) p[0] = 248;
+            else p[1] = 248;
+        }
+    }
+    test::writePng(dir.path() / "assets" / "walk.png", 16, 8, rgba);
+    test::write(dir.path() / "assets" / "walk.png.meta",
+                "{\n  \"bpp\": 4,\n  \"format\": \"gbe.asset\",\n  \"formatVersion\": 1,\n"
+                "  \"frameHeight\": 8,\n  \"frameWidth\": 8,\n"
+                "  \"id\": \"ast_00000000000000f1\",\n  \"type\": \"sprite\"\n}\n");
+    // Point Player at the sheet and start on frame 1.
+    const std::string oldSprite = "\"sprite\": \"ast_9e8d7c6b5a493827\"";
+    std::string scene = test::read(dir.path() / "scenes" / "Main.scene");
+    auto at = scene.find(oldSprite);
+    REQUIRE(at != std::string::npos);
+    scene.replace(at, oldSprite.size(), "\"frame\": 1, \"sprite\": \"ast_00000000000000f1\"");
+    test::write(dir.path() / "scenes" / "Main.scene", scene);
+
+    Diagnostics diags;
+    auto project = model::loadProject(dir.path(), diags);
+    REQUIRE_MESSAGE(project, diags.format());
+    auto ir = codegen::lowerProject(*project, diags);
+    REQUIRE_MESSAGE(ir, diags.format());
+    REQUIRE(ir->assets.size() == 2);
+    // walk.png sorts after robot.png.
+    CHECK(ir->assets[1].path == "assets/walk.png");
+    CHECK(ir->assets[1].data.frameCount == 2);
+    CHECK(ir->assets[1].data.tileCount() == 2);
+    REQUIRE(ir->scenes[0].objects[0].sprite);
+    CHECK(ir->scenes[0].objects[0].sprite->frame == 1);
+    REQUIRE(ir->scenes[0].placements.size() == 1);
+    CHECK(ir->scenes[0].placements[0].firstTile == 0);
+
+    auto files = codegen::emitProject(*ir);
+    std::string sceneCpp;
+    for (const auto& f : files)
+        if (f.name == "gen_scene_main.cpp") sceneCpp = f.content;
+    // Frame 1 of an 8x8 sheet (1 tile per frame) → OAM tile index 1.
+    CHECK(sceneCpp.find(".tile = 1,") != std::string::npos);
 }
 
 TEST_CASE("objects, parents and several sprites get their own entries, tiles and banks") {

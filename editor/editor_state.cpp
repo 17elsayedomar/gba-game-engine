@@ -36,17 +36,20 @@ void EditorState::select(const std::string& objectId) {
     emit selectionChanged();
 }
 
-QPixmap EditorState::pixmapFor(const std::string& assetId) {
-    auto cached = pixmaps_.find(assetId);
+QPixmap EditorState::pixmapFor(const std::string& assetId, int frame) {
+    const std::string key = assetId + "#" + std::to_string(frame);
+    auto cached = pixmaps_.find(key);
     if (cached != pixmaps_.end()) return cached->second;
     QPixmap pixmap;
     if (const gbe::assets::ConvertedSprite* sprite = document_->sprite(assetId)) {
-        gbe::assets::Image image = gbe::assets::toImage(*sprite);
-        // QImage only borrows the bytes, so copy() makes it own them.
-        QImage view(image.rgba.data(), image.width, image.height, image.width * 4, QImage::Format_RGBA8888);
-        pixmap = QPixmap::fromImage(view.copy());
+        gbe::assets::Image image = gbe::assets::toImage(*sprite, frame);
+        if (image.width > 0 && image.height > 0) {
+            // QImage only borrows the bytes, so copy() makes it own them.
+            QImage view(image.rgba.data(), image.width, image.height, image.width * 4, QImage::Format_RGBA8888);
+            pixmap = QPixmap::fromImage(view.copy());
+        }
     }
-    pixmaps_[assetId] = pixmap;
+    pixmaps_[key] = pixmap;
     return pixmap;
 }
 

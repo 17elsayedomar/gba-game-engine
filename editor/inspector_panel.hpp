@@ -47,6 +47,7 @@ private:
     QSpinBox* y_ = nullptr;
     QLabel* screenPos_ = nullptr;
     QComboBox* sprite_ = nullptr;
+    QSpinBox* frame_ = nullptr;
     QSpinBox* priority_ = nullptr;
 
     // Value fields of Script components; kept up to date by updateValues().

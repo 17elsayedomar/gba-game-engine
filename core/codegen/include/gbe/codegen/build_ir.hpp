@@ -39,6 +39,7 @@ struct SpriteIR {
     int oamIndex = 0;  // sprite entry 0-127
     int placement = 0;  // index into SceneIR::placements
     int priority = 1;
+    int frame = 0;  // starting frame index into the asset's sheet (0 = first)
 };
 
 // One script property's value for one object.

@@ -65,6 +65,13 @@ std::string spriteOf(const model::GameObject& object) {
     return sprite != renderer->fields.end() && sprite->is_string() ? sprite->get<std::string>() : "";
 }
 
+int frameOf(const model::GameObject& object) {
+    const model::Component* renderer = findComponent(object, "SpriteRenderer");
+    if (!renderer) return 0;
+    auto frame = renderer->fields.find("frame");
+    return frame != renderer->fields.end() && frame->is_number_integer() ? frame->get<int>() : 0;
+}
+
 namespace {
 
 model::GameObject* findMutable(model::Scene& scene, std::string_view id) {
@@ -133,7 +140,8 @@ const assets::ConvertedSprite* Document::sprite(const std::string& assetId) cons
         std::optional<assets::ConvertedSprite> converted;
         if (const model::AssetMeta* asset = project_.findAsset(assetId)) {
             Diagnostics ignored;  // problems are reported when building
-            converted = assets::convertSpriteFile(project_.root / asset->path, asset->path, ignored);
+            converted = assets::convertSpriteFile(project_.root / asset->path, asset->path, ignored,
+                                                  asset->frameWidth, asset->frameHeight);
         }
         cached = spriteCache_.emplace(assetId, std::move(converted)).first;
     }
@@ -317,14 +325,52 @@ bool Document::removeComponent(const std::string& objectId, const std::string& c
 }
 
 bool Document::setComponentField(const std::string& objectId, const std::string& componentId, const std::string& key,
-                                 const nlohmann::json& value, int session) {
+                                 const nlohmann::json& value, int session, Diagnostics& diags) {
     const model::GameObject* object = findObject(scene(), objectId);
     if (!object) return false;
+    const model::Component* existing = nullptr;
+    for (const model::Component& c : object->components) {
+        if (c.id == componentId) existing = &c;
+    }
+    if (!existing) return false;
+
+    if (existing->type == "SpriteRenderer" && key == "frame") {
+        if (!value.is_number_integer()) {
+            diags.error(scene().path, "\"frame\" of SpriteRenderer of \"" + object->name +
+                                          "\" must be a whole number");
+            return false;
+        }
+        const int frame = value.get<int>();
+        if (frame < 0) {
+            diags.error(scene().path, "\"frame\" of SpriteRenderer of \"" + object->name +
+                                          "\" must be 0 or higher");
+            return false;
+        }
+        const assets::ConvertedSprite* data = sprite(spriteOf(*object));
+        const int frameCount = data ? data->frameCount : 1;
+        if (frame >= frameCount) {
+            diags.error(scene().path, "\"frame\" of SpriteRenderer of \"" + object->name + "\" is " +
+                                          std::to_string(frame) + ", but the sprite has only " +
+                                          std::to_string(frameCount) + (frameCount == 1 ? " frame" : " frames") +
+                                          " (indexes 0-" + std::to_string(frameCount - 1) + ")");
+            return false;
+        }
+    }
+
     return edit("Change " + key + " of " + object->name, "field " + componentId + " " + key, session,
                 [&](model::Scene& s) {
                     model::Component* c = findMutableComponent(*findMutable(s, objectId), componentId);
                     if (!c) return false;
                     c->fields[key] = value;
+                    // Switching to a shorter sheet: keep Frame in range so Play still works.
+                    if (c->type == "SpriteRenderer" && key == "sprite" && value.is_string()) {
+                        const assets::ConvertedSprite* data = sprite(value.get<std::string>());
+                        const int frameCount = data ? data->frameCount : 1;
+                        auto frame = c->fields.find("frame");
+                        if (frame != c->fields.end() && frame->is_number_integer() && frame->get<int>() >= frameCount) {
+                            c->fields["frame"] = 0;
+                        }
+                    }
                     return true;
                 });
 }

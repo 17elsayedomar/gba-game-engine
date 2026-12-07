@@ -1,5 +1,6 @@
 #include "inspector_panel.hpp"
 
+#include <algorithm>
 #include <limits>
 #include <optional>
 
@@ -89,7 +90,7 @@ void InspectorPanel::rebuild() {
     }
     content_ = new QWidget;
     name_ = nullptr;
-    x_ = y_ = priority_ = nullptr;
+    x_ = y_ = frame_ = priority_ = nullptr;
     screenPos_ = nullptr;
     sprite_ = nullptr;
     scriptFields_.clear();
@@ -154,8 +155,8 @@ void InspectorPanel::rebuild() {
                 position[0] = x_->value();
                 position[1] = y_->value();
                 const int s = session();
-                state_->apply([&](Document& doc, gbe::Diagnostics&) {
-                    return doc.setComponentField(objectId, componentId, "position", position, s);
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "position", position, s, diags);
                 });
             };
             connect(x_, &QSpinBox::valueChanged, this, setPosition);
@@ -167,20 +168,31 @@ void InspectorPanel::rebuild() {
             for (const auto& asset : state_->document().project().assets) {
                 sprite_->addItem(QString::fromStdString(Document::assetName(asset)), QString::fromStdString(asset.id));
             }
+            // Max is refreshed in updateValues() from the asset's frame count.
+            frame_ = makeSpin(0, 0);
+            frame_->setToolTip("Which picture from the sprite sheet to show (0 = first)");
             priority_ = makeSpin(0, 3);
             priority_->setToolTip("0 = drawn in front of all backgrounds, 3 = behind them");
             form->addRow("Sprite", sprite_);
+            form->addRow("Frame", frame_);
             form->addRow("Priority", priority_);
             connect(sprite_, &QComboBox::activated, this, [this, objectId, componentId](int index) {
                 const std::string asset = sprite_->itemData(index).toString().toStdString();
-                state_->apply([&](Document& doc, gbe::Diagnostics&) {
-                    return doc.setComponentField(objectId, componentId, "sprite", asset, 0);
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "sprite", asset, 0, diags);
                 });
             });
+            connect(frame_, &QSpinBox::valueChanged, this, [this, objectId, componentId](int value) {
+                const int s = session();
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "frame", value, s, diags);
+                });
+            });
+            connect(frame_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
             connect(priority_, &QSpinBox::valueChanged, this, [this, objectId, componentId](int value) {
                 const int s = session();
-                state_->apply([&](Document& doc, gbe::Diagnostics&) {
-                    return doc.setComponentField(objectId, componentId, "priority", value, s);
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "priority", value, s, diags);
                 });
             });
             connect(priority_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
@@ -252,6 +264,17 @@ void InspectorPanel::updateValues() {
             QSignalBlocker block(sprite_);
             int index = sprite_->findData(QString::fromStdString(gbe::editor::spriteOf(*object)));
             sprite_->setCurrentIndex(index);
+        }
+        if (frame_) {
+            int maxFrame = 0;
+            if (const auto* converted = state_->document().sprite(gbe::editor::spriteOf(*object))) {
+                maxFrame = std::max(0, converted->frameCount - 1);
+            }
+            {
+                QSignalBlocker block(frame_);
+                frame_->setMaximum(maxFrame);
+            }
+            setIfDifferent(frame_, gbe::editor::frameOf(*object));
         }
         auto priority = renderer->fields.find("priority");
         if (priority != renderer->fields.end() && priority->is_number_integer()) setIfDifferent(priority_, priority->get<int>());

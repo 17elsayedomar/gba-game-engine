@@ -4,6 +4,18 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-06 — M2.2: Inspector Frame + viewport frame
+- SpriteRenderer Frame spin box (range from the asset); out-of-range rejected with a
+  Console message (not clamped). Changing Sprite resets Frame to 0 if needed.
+- Viewport/`toImage` draw the selected frame. Assets panel still thumbs frame 0.
+
+### 2026-12-06 — M2.2 first slice: sheet convert + Frame in generate
+- Sprite `.meta` may set `frameWidth`/`frameHeight` (both or neither). Converter cuts
+  the PNG into row-major frames with one shared palette; `ConvertedSprite.frameCount`.
+- Lowering/emit: SpriteRenderer `frame` must be in range; OAM tile = first tile of
+  that frame. Single-frame assets unchanged.
+- Still open in M2.2: runtime/script frame changes, grid unpack, sample + emulator.
+
 ### 2026-12-06 — M2.2 planned
 - ROADMAP: M2.2 = simple animation (multi-frame sheets + Frame) and grid spritesheet
   unpack into individual assets (Alfred-style). Connected-region unpack stays Phase 3.

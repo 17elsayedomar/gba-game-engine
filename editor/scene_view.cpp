@@ -137,7 +137,8 @@ void SceneView::sync() {
             items.marker->setData(kObjectIdKey, QString::fromStdString(object.id));
         }
         const std::string sprite = gbe::editor::spriteOf(object);
-        QPixmap pixmap = sprite.empty() ? QPixmap() : state_->pixmapFor(sprite);
+        QPixmap pixmap =
+            sprite.empty() ? QPixmap() : state_->pixmapFor(sprite, gbe::editor::frameOf(object));
         items.sprite->setPixmap(pixmap);
         items.sprite->setVisible(!pixmap.isNull());
         items.marker->setVisible(pixmap.isNull());

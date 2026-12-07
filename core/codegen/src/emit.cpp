@@ -165,13 +165,15 @@ std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
         if (o.sprite) {
             const AssetPlacement& p = scene.placements[static_cast<size_t>(o.sprite->placement)];
             const SpriteAssetIR& asset = ir.assets[static_cast<size_t>(p.asset)];
+            const int tile =
+                p.firstTile + o.sprite->frame * asset.data.tilesPerFrame();
             parts.push_back(renderBlock("codegen/scene_object_sprite.tmpl",
                                         {{"asset_name", commentSafe(asset.name)},
                                          {"width", std::to_string(asset.data.width)},
                                          {"height", std::to_string(asset.data.height)},
                                          {"oam", std::to_string(o.sprite->oamIndex)},
                                          {"priority", std::to_string(o.sprite->priority)},
-                                         {"tile", std::to_string(p.firstTile)},
+                                         {"tile", std::to_string(tile)},
                                          {"bank", std::to_string(p.bank)},
                                          {"shape", kShapeNames[asset.data.objSize.shape]},
                                          {"size", std::to_string(asset.data.objSize.size)}}));

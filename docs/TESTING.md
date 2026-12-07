@@ -222,6 +222,8 @@ the scene's backdrop.
 | 2026-12-06 | **M2.1** golden `move_sprite`, CLI ops `createScript`/`addScriptComponent`, stale-property warning (acceptance 4 + 7 warning half); `gbe_tests` | 59/59 cases, 1,396 assertions pass | **Automatically tested** |
 | 2026-12-06 | **M2.1** CLI smoke: `gbe new` → `import` → `add-sprite` → `new-script` → `add-script` → `generate` | Exit 0 | Observed via shell |
 | 2026-12-06 | **M2.1** Play / movement by hand (Omar): `samples/move_sprite`, F5; remove `;` in `player_controller.cpp` then fix | Broken build: Console red `scripts/player_controller.cpp:11:58: error: expected ';'…` and "Play stopped: make failed…"; after fix, mGBA starts (~1.14 s warm). Arrow-key movement confirmed | **Manually tested**, **Emulator verified** (by eye) |
+| 2026-12-06 | **M2.2** first slice: sheet convert + `.meta` frame grid + generate Frame→tile (`test_assets`, `test_model`, `test_codegen`) | `gbe_tests` 62/62 cases, 1,433 assertions pass | **Automatically tested** |
+| 2026-12-06 | **M2.2** Inspector Frame (undo + reject out of range) + `toImage(frame)` | `gbe_tests` 63/63 cases, 1,448 assertions pass; `gbe_editor` builds | **Automatically tested** |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations
