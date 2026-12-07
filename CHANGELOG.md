@@ -4,6 +4,11 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-06 — M2.1 done
+- Omar confirmed Play on `move_sprite` (mGBA ~1.14 s warm) and a script compile error
+  in the Console (`scripts/player_controller.cpp:…: error`). Acceptances 1–9 met.
+- ROADMAP: M2.1 marked ✅. Next milestone to plan: M2.2.
+
 ### 2026-12-06 — M2.1: golden move_sprite, CLI script commands verified
 - Unit tests: golden `samples/move_sprite/generated/`; `createScript` /
   `addScriptComponent` (CLI ops); stale script property → warning, generate still OK.

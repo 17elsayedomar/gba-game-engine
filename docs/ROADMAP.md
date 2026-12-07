@@ -103,30 +103,12 @@ is a rough order to be planned one at a time:
 - **M2.5** exporting a project as plain source code that builds without the engine
   installed, plus sample scripts.
 
-### M2.1 — Buttons, movement, first user script  🟨 (confirmed by Omar 2026-12-03; in progress)
-**Progress (2026-12-03, uncommitted work found and verified, then committed):**
-- Done and unit-tested: `gbe::fixed` (24.8), the button reader `gbe::input`, the
-  `GBE_PROPERTY` parser (shared by the editor and the GBA compiler), the script scanner
-  (`core/scripts`), the `Script` component in the generator, and `samples/move_sprite`
-  (the generated `gen::update()` reads the buttons and moves the object; it builds
-  cleanly). 48 unit cases pass.
-- Emulator movement test (acceptance 5) passes in `test_pipeline.py` (case move_sprite),
-  with 3 and 30 frames of Right and a repeat run.
-- Editor (2026-12-03): Document script API + unit tests (7 cases; 54 total). Inspector
-  Script UI builds. 2026-12-06: Omar ran "M2.1 scripts in the editor by hand"; acceptance 3
-  passes (create, attach, set `speed`, undo/redo, save/reopen, missing-file label).
-- Decided (Omar, 2026-12-03): a read-only "Generated code" panel (shows the `gen_*` files
-  of the current project, refreshed when the scene changes) is added inside M2.1, right
-  after the Script GUI check. It was in the brief ("source preview") but never scheduled.
-- Generated code panel (2026-12-06): read-only dock tabbed with Console; shows every
-  `gen_*` file from the in-memory scene (debounced refresh). Unit test: preview text
-  matches what `generate` would write.
-- CLI (already in `cli/main.cpp`; verified 2026-12-06): `gbe new-script` and
-  `gbe add-script`, with unit tests on `createScript` / `addScriptComponent`.
-- Golden `samples/move_sprite/generated/` (acceptance 4) and stale-property warning
-  (acceptance 7 half) unit-tested. Acceptance 6 already covered by editor script tests.
-- Not done: Omar's Play/mGBA movement check (9) and the script compile-error Console
-  check in the running editor (7 remainder; same path as M1.3 `broken.cpp`).
+### M2.1 — Buttons, movement, first user script  ✅ (2026-12-06; Omar Play/mGBA + compile-error Console)
+**Result:** Acceptances 1–9 met. Runtime (`fixed`, `input`), scanner, Script component,
+generator, sample `move_sprite`, editor Script UI + Generated code panel, CLI
+`new-script`/`add-script`, golden files, emulator movement test, and Omar's manual
+checks (Inspector scripts; Play moves the robot; broken `;` shows
+`scripts/player_controller.cpp:…: error` in the Console; warm Play ~1.1 s).
 **Goal.** In the editor, attach a `PlayerController` script to the robot and press Play;
 in mGBA the D-pad moves the robot. The script's `speed` value appears in the Inspector,
 and changing it there changes the speed in the game, without editing code.

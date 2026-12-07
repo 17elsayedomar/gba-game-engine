@@ -172,10 +172,11 @@ the scene's backdrop.
      `scripts\player_controller.cpp` and delete one `;` on a line that has one, save.
      Press F5 → Console shows a red `scripts/player_controller.cpp:...: error: ...` and
      "Play stopped: make failed ..."; mGBA does not start. Put the `;` back, F5 again → OK.
-  3. Optional CLI check (PowerShell, repo root):
+  3. Optional CLI check (PowerShell, repo root). The name is only a label — the starter
+     files are the same D-pad movement stub as `PlayerController`, just named differently:
      `$gbe = "$PWD\build\host\bin\Release\gbe.exe"`
-     `& $gbe new-script C:\Users\13135\Documents\ScriptGame JumpPad` → creates
-     `scripts\jump_pad.hpp` / `.cpp` without overwriting existing scripts.
+     `& $gbe new-script C:\Users\13135\Documents\ScriptGame ExtraMover` → creates
+     `scripts\extra_mover.hpp` / `.cpp` without touching `player_controller.*`.
 
 ## Recent results
 | Date | What | Result | Label |
@@ -220,6 +221,7 @@ the scene's backdrop.
 | 2026-12-06 | **M2.1** `Document::previewGenerated` matches on-disk `generate` (new unit case); `gbe_tests` after Generated code panel | 55/55 cases, 1,353 assertions pass | **Automatically tested** |
 | 2026-12-06 | **M2.1** golden `move_sprite`, CLI ops `createScript`/`addScriptComponent`, stale-property warning (acceptance 4 + 7 warning half); `gbe_tests` | 59/59 cases, 1,396 assertions pass | **Automatically tested** |
 | 2026-12-06 | **M2.1** CLI smoke: `gbe new` → `import` → `add-sprite` → `new-script` → `add-script` → `generate` | Exit 0 | Observed via shell |
+| 2026-12-06 | **M2.1** Play / movement by hand (Omar): `samples/move_sprite`, F5; remove `;` in `player_controller.cpp` then fix | Broken build: Console red `scripts/player_controller.cpp:11:58: error: expected ';'…` and "Play stopped: make failed…"; after fix, mGBA starts (~1.14 s warm). Arrow-key movement confirmed | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations
