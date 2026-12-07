@@ -7,8 +7,8 @@ using namespace gbe;
 
 namespace {
 
-std::map<std::string, std::string> generateCopy(const fs::path& folder) {
-    test::copyProject(test::sampleDir(), folder);
+std::map<std::string, std::string> generateCopy(const fs::path& folder, const fs::path& sample = test::sampleDir()) {
+    test::copyProject(sample, folder);
     fs::remove_all(folder / "generated");
     Diagnostics diags;
     auto result = codegen::generateProject(folder, diags);
@@ -43,6 +43,22 @@ TEST_CASE("M1.2 acceptance 5: golden files - the sample's generated/ folder is r
         REQUIRE(generated.count(name));
         CHECK(generated.at(name) == content);
     }
+}
+
+TEST_CASE("M2.1 acceptance 4: golden files - move_sprite generated/ is reproduced exactly") {
+    test::TempDir dir;
+    auto generated = generateCopy(dir.path(), test::moveSampleDir());
+    auto golden = test::readTree(test::moveSampleDir() / "generated");
+    REQUIRE(generated.size() == golden.size());
+    for (const auto& [name, content] : golden) {
+        INFO("generated/", name, " differs from the checked-in golden file");
+        REQUIRE(generated.count(name));
+        CHECK(generated.at(name) == content);
+    }
+    // The sample names the script and its default speed in comments / values.
+    const std::string& scene = generated.at("gen_scene_main.cpp");
+    CHECK(scene.find("PlayerController") != std::string::npos);
+    CHECK(scene.find("gbe::fixed::from_raw(384)") != std::string::npos);  // 1.5 × 256
 }
 
 TEST_CASE("M1.2 acceptance 4: generating twice, in two different folders, gives identical files") {
@@ -187,4 +203,21 @@ TEST_CASE("the sample's scaffolding matches the templates gbe new uses") {
         {"project_name", "hello_sprite"}, {"target", "hello_sprite"}, {"runtime_path", "../../runtime"}};
     CHECK(codegen::renderTemplate("scaffold/Makefile.tmpl", vars) == test::read(test::sampleDir() / "Makefile"));
     CHECK(codegen::renderTemplate("scaffold/main_cpp.tmpl", vars) == test::read(test::sampleDir() / "main.cpp"));
+}
+
+TEST_CASE("M2.1 acceptance 7: a property the script no longer has is a warning, not a crash") {
+    test::TempDir dir;
+    test::copyProject(test::moveSampleDir(), dir.path());
+    edit(dir.path() / "scenes" / "Main.scene", "\"properties\": {}",
+         "\"properties\": {\"old_speed\": \"2.0\", \"speed\": \"2.25\"}");
+
+    Diagnostics diags;
+    auto result = codegen::generateProject(dir.path(), diags);
+    REQUIRE_MESSAGE(result, diags.format());
+    CHECK(diags.format().find("sets \"old_speed\"") != std::string::npos);
+    CHECK(diags.format().find("the value is ignored") != std::string::npos);
+    CHECK_FALSE(diags.hasErrors());
+    std::string scene = test::read(dir.path() / "generated" / "gen_scene_main.cpp");
+    CHECK(scene.find("gbe::fixed::from_raw(576)") != std::string::npos);  // 2.25 still applied
+    CHECK(scene.find("old_speed") == std::string::npos);
 }

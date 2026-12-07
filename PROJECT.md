@@ -32,7 +32,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 |---|---|
 | Phase | **Phase 1 — Minimal editor-to-ROM pipeline** |
 | Milestone | M1.3 ✅ minimal Qt editor (Omar's manual test passed 2026-12-03). Phase 1 complete |
-| State | M2.1 in progress: Script UI verified; Generated code panel implemented (unit-tested; editor rebuild needs a closed `gbe_editor`); next: CLI, golden files, Play/mGBA manual check (`docs/ROADMAP.md`) |
+| State | M2.1 nearly done: Script UI, Generated code panel, CLI script commands, and move_sprite golden files tested; waiting on Omar's Play/mGBA movement + script compile-error Console check (`docs/ROADMAP.md`) |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 

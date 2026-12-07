@@ -4,6 +4,13 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-06 — M2.1: golden move_sprite, CLI script commands verified
+- Unit tests: golden `samples/move_sprite/generated/`; `createScript` /
+  `addScriptComponent` (CLI ops); stale script property → warning, generate still OK.
+- CLI smoke: `new-script` / `add-script` through `gbe.exe`. `gbe_tests` 59/59.
+- Still needs Omar: Play/mGBA movement (acceptance 9) and a script compile error in
+  the Console (acceptance 7).
+
 ### 2026-12-06 — M2.1: Generated code panel
 - Read-only "Generated code" dock (tabbed with Console): file picker for each `gen_*`
   file, simple C++ highlighting, refresh at most ~10/s from the unsaved scene.

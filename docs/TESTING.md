@@ -63,11 +63,12 @@ python tests\integration\test_pipeline.py             # CLI end to end + emulato
 python tests\integration\test_pipeline.py --update    # rewrite reference PNGs (inspect them!)
 ```
 
-### Golden files (M1.2)
-`samples/hello_sprite/generated/` is the golden output: the unit test regenerates the
-sample in a temporary copy and compares every file byte for byte. After an
-intentional generator or template change, run `gbe generate samples\hello_sprite`,
-review the diff in Git, and commit it together with the change.
+### Golden files (M1.2 / M2.1)
+`samples/hello_sprite/generated/` and `samples/move_sprite/generated/` are golden
+outputs: unit tests regenerate each sample in a temporary copy and compare every
+file byte for byte. After an intentional generator or template change, run
+`gbe generate samples\hello_sprite` and `gbe generate samples\move_sprite`, review
+the diffs in Git, and commit them together with the change.
 
 ### Emulator test method (chosen at M1.1)
 mGBA 0.10.3 has no command-line scripting, but `mGBA.exe -g` starts a GDB server on
@@ -162,6 +163,19 @@ the scene's backdrop.
      select the robot → a red line "Script file missing: scripts/player_controller.hpp".
      Rename it back and select the robot again → the red line is gone.
   Result to report: which step failed and what you saw instead (exact text if possible).
+- **M2.1 Play / movement by hand** (acceptance 7 and 9; open `samples\move_sprite` or the
+  ScriptGame from the previous checklist):
+  1. Select the object with `PlayerController`, set `speed` to `1.5` if needed, press F5.
+     In mGBA, hold Right: the robot should move smoothly; diagonals work; at 1.5 it
+     advances in half-pixel steps (1 px, then 2 px, alternating).
+  2. Script compile error: in Notepad, open the project's
+     `scripts\player_controller.cpp` and delete one `;` on a line that has one, save.
+     Press F5 → Console shows a red `scripts/player_controller.cpp:...: error: ...` and
+     "Play stopped: make failed ..."; mGBA does not start. Put the `;` back, F5 again → OK.
+  3. Optional CLI check (PowerShell, repo root):
+     `$gbe = "$PWD\build\host\bin\Release\gbe.exe"`
+     `& $gbe new-script C:\Users\13135\Documents\ScriptGame JumpPad` → creates
+     `scripts\jump_pad.hpp` / `.cpp` without overwriting existing scripts.
 
 ## Recent results
 | Date | What | Result | Label |
@@ -204,6 +218,8 @@ the scene's backdrop.
 | 2026-12-03 | **M2.1** editor build with the Inspector Script UI (`editor/inspector_panel.*`: Add Component > Script, New Script..., value fields, missing-file label) | `gbe_editor` and `gbe_tests` build in Release with no errors or warnings shown; the UI itself has **not** been clicked through yet | Observed via shell (build only) |
 | 2026-12-06 | **M2.1** "scripts in the editor by hand" (Omar): New Script `PlayerController`, `speed` 2.25 with undo/redo, reject `0.1` (Console names closest values), save/reopen, missing-file red label | Steps 1–8 pass. After rejecting `0.1`, the field can still show `0.1` until focus leaves (scene not changed; Console error correct) | **Manually tested** |
 | 2026-12-06 | **M2.1** `Document::previewGenerated` matches on-disk `generate` (new unit case); `gbe_tests` after Generated code panel | 55/55 cases, 1,353 assertions pass | **Automatically tested** |
+| 2026-12-06 | **M2.1** golden `move_sprite`, CLI ops `createScript`/`addScriptComponent`, stale-property warning (acceptance 4 + 7 warning half); `gbe_tests` | 59/59 cases, 1,396 assertions pass | **Automatically tested** |
+| 2026-12-06 | **M2.1** CLI smoke: `gbe new` → `import` → `add-sprite` → `new-script` → `add-script` → `generate` | Exit 0 | Observed via shell |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations

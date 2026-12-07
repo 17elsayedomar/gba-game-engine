@@ -87,3 +87,46 @@ TEST_CASE("runtime path and MSYS paths for make") {
     CHECK(codegen::makeRuntimePath(test::sampleDir(), test::engineRuntime(), diags) == "../../runtime");
     CHECK(build::toMsysPath("C:\\Users\\me\\Game") == "/c/Users/me/Game");
 }
+
+TEST_CASE("M2.1 CLI ops: new-script creates starter files and refuses to overwrite") {
+    test::TempDir dir;
+    const fs::path project = dir.path() / "Game";
+    Diagnostics diags;
+    REQUIRE(codegen::createProject(project, "Game", test::engineRuntime(), diags));
+
+    REQUIRE_MESSAGE(codegen::createScript(project, "PlayerController", diags), diags.format());
+    CHECK(fs::is_regular_file(project / "scripts" / "player_controller.hpp"));
+    CHECK(fs::is_regular_file(project / "scripts" / "player_controller.cpp"));
+    std::string header = test::read(project / "scripts" / "player_controller.hpp");
+    CHECK(header.find("struct PlayerController") != std::string::npos);
+    CHECK(header.find("GBE_PROPERTY(gbe::fixed, speed, \"1.5\"") != std::string::npos);
+
+    Diagnostics again;
+    CHECK_FALSE(codegen::createScript(project, "PlayerController", again));
+    CHECK(again.format().find("already exists") != std::string::npos);
+}
+
+TEST_CASE("M2.1 CLI ops: add-script attaches a Script component and generates") {
+    test::TempDir dir;
+    const fs::path project = dir.path() / "Game";
+    Diagnostics diags;
+    REQUIRE(codegen::createProject(project, "Game", test::engineRuntime(), diags));
+    REQUIRE(codegen::importSprite(project, test::sampleDir() / "assets" / "robot.png", diags));
+    codegen::NewSpriteObject request;
+    request.name = "Player";
+    request.sprite = "robot";
+    request.x = 100;
+    request.y = 60;
+    REQUIRE(codegen::addSpriteObject(project, request, diags));
+    REQUIRE(codegen::createScript(project, "PlayerController", diags));
+    REQUIRE_MESSAGE(codegen::addScriptComponent(project, "Player", "PlayerController", "", diags), diags.format());
+    REQUIRE(codegen::generateProject(project, diags));
+
+    std::string scene = test::read(project / "generated" / "gen_scene_main.cpp");
+    CHECK(scene.find("PlayerController") != std::string::npos);
+    CHECK(scene.find("gbe::fixed::from_raw(384)") != std::string::npos);
+
+    Diagnostics twice;
+    CHECK_FALSE(codegen::addScriptComponent(project, "Player", "PlayerController", "", twice));
+    CHECK(twice.format().find("already has the script") != std::string::npos);
+}

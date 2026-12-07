@@ -121,9 +121,12 @@ is a rough order to be planned one at a time:
 - Generated code panel (2026-12-06): read-only dock tabbed with Console; shows every
   `gen_*` file from the in-memory scene (debounced refresh). Unit test: preview text
   matches what `generate` would write.
-- Not done: the CLI commands, the golden test for `move_sprite` (4), the "only the
-  value line changes" check (6), the console message for a compile error in a script
-  (7), and the manual Play/mGBA test (9).
+- CLI (already in `cli/main.cpp`; verified 2026-12-06): `gbe new-script` and
+  `gbe add-script`, with unit tests on `createScript` / `addScriptComponent`.
+- Golden `samples/move_sprite/generated/` (acceptance 4) and stale-property warning
+  (acceptance 7 half) unit-tested. Acceptance 6 already covered by editor script tests.
+- Not done: Omar's Play/mGBA movement check (9) and the script compile-error Console
+  check in the running editor (7 remainder; same path as M1.3 `broken.cpp`).
 **Goal.** In the editor, attach a `PlayerController` script to the robot and press Play;
 in mGBA the D-pad moves the robot. The script's `speed` value appears in the Inspector,
 and changing it there changes the speed in the game, without editing code.
