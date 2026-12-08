@@ -6,9 +6,14 @@
 // On the GBA only what can change while playing is kept; everything else was
 // decided when building. Each generated scene has a table of these, one per
 // object, in hierarchy order (gen_scene_*.cpp: `objects`).
+//
+// Scripts receive `self` as a reference to one of these. Change x/y to move;
+// change frame (or call set_frame) to pick a picture from a sprite sheet.
+// place_sprites() then copies position and tile into the shadow OAM.
 // =============================================================================
 
 #include "gbe/fixed.hpp"
+#include "gbe/types.hpp"
 
 namespace gbe {
 
@@ -17,6 +22,36 @@ struct Object {
     // top-left corner if it has none). Sprites are drawn at the whole-pixel part.
     fixed x;
     fixed y;
+
+    // Sprite sheet binding. Filled by the generated scene load when this object
+    // has a SpriteRenderer; left at the defaults when it does not.
+    //   sprite_index     OAM entry (0-127), or -1 if this object has no sprite
+    //   frame            which picture of the sheet to show (0 = first)
+    //   frame_count      how many pictures the sheet has
+    //   first_tile       VRAM tile index of frame 0
+    //   tiles_per_frame  how many 8x8 tiles one frame uses (e.g. 4 for 16x16)
+    s16 sprite_index = -1;
+    u16 frame = 0;
+    u16 frame_count = 1;
+    u16 first_tile = 0;
+    u16 tiles_per_frame = 1;
+
+    // Picks a picture from the sheet. Out-of-range values are clamped so a
+    // script never points the sprite at random tiles in VRAM.
+    void set_frame(int next) {
+        if (next < 0) next = 0;
+        if (frame_count > 0 && next >= static_cast<int>(frame_count)) {
+            next = static_cast<int>(frame_count) - 1;
+        }
+        frame = static_cast<u16>(next);
+    }
+
+    // VRAM tile for the current frame (clamped). Used by place_sprites().
+    u16 tile_index() const {
+        u16 f = frame;
+        if (frame_count > 0 && f >= frame_count) f = static_cast<u16>(frame_count - 1);
+        return static_cast<u16>(first_tile + f * tiles_per_frame);
+    }
 };
 
 }  // namespace gbe

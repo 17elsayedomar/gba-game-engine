@@ -12,6 +12,7 @@ namespace test {
 fs::path sourceDir() { return fs::path(GBE_SOURCE_DIR); }
 fs::path sampleDir() { return sourceDir() / "samples" / "hello_sprite"; }
 fs::path moveSampleDir() { return sourceDir() / "samples" / "move_sprite"; }
+fs::path animSampleDir() { return sourceDir() / "samples" / "anim_sprite"; }
 fs::path engineRuntime() { return sourceDir() / "runtime"; }
 
 TempDir::TempDir() {

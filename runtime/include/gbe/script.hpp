@@ -12,7 +12,8 @@
 //
 // The generated code creates one copy of the struct per object that uses it,
 // and calls update() once per frame, in the order the objects appear in the
-// scene. `self` is that object.
+// scene. `self` is that object: change self.x / self.y to move, and
+// self.set_frame(n) (or self.frame = n) to pick a picture from a sprite sheet.
 //
 // GBE_PROPERTY(type, name, "default", "help") declares a normal member
 // variable, and also marks it for the editor: a small scanner (not a compiler,

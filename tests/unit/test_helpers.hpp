@@ -14,6 +14,7 @@ namespace test {
 fs::path sourceDir();                  // the repository root
 fs::path sampleDir();                  // samples/hello_sprite
 fs::path moveSampleDir();              // samples/move_sprite (M2.1)
+fs::path animSampleDir();              // samples/anim_sprite (M2.2)
 fs::path engineRuntime();              // runtime/
 
 // A fresh empty folder, deleted again when the object goes away.

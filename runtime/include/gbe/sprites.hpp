@@ -53,6 +53,9 @@ void set(int index, const Sprite& sprite);
 // Moves one entry, keeping its picture and size. Visible after the next commit().
 void set_position(int index, int x, int y);
 
+// Changes which tile block an entry shows (for animation). Keeps position/size.
+void set_tile(int index, u16 tile);
+
 // Hides one entry. Visible after the next commit().
 void hide(int index);
 

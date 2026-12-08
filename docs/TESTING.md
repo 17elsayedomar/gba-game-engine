@@ -63,12 +63,12 @@ python tests\integration\test_pipeline.py             # CLI end to end + emulato
 python tests\integration\test_pipeline.py --update    # rewrite reference PNGs (inspect them!)
 ```
 
-### Golden files (M1.2 / M2.1)
-`samples/hello_sprite/generated/` and `samples/move_sprite/generated/` are golden
-outputs: unit tests regenerate each sample in a temporary copy and compare every
-file byte for byte. After an intentional generator or template change, run
-`gbe generate samples\hello_sprite` and `gbe generate samples\move_sprite`, review
-the diffs in Git, and commit them together with the change.
+### Golden files (M1.2 / M2.1 / M2.2)
+`samples/hello_sprite/generated/`, `samples/move_sprite/generated/`, and
+`samples/anim_sprite/generated/` are golden outputs: unit tests regenerate each
+sample in a temporary copy and compare every file byte for byte. After an
+intentional generator or template change, run `gbe generate` on each sample,
+review the diffs in Git, and commit them together with the change.
 
 ### Emulator test method (chosen at M1.1)
 mGBA 0.10.3 has no command-line scripting, but `mGBA.exe -g` starts a GDB server on
@@ -177,6 +177,20 @@ the scene's backdrop.
      `$gbe = "$PWD\build\host\bin\Release\gbe.exe"`
      `& $gbe new-script C:\Users\13135\Documents\ScriptGame ExtraMover` → creates
      `scripts\extra_mover.hpp` / `.cpp` without touching `player_controller.*`.
+- **M2.2 animation + unpack by hand** (acceptance 6; start
+  `build\host\bin\Release\gbe_editor.exe`):
+  1. File → Open Project → `samples\anim_sprite\anim_sprite.gbeproj`. Viewport shows
+     one 16×16 walker at about (112, 72). Inspector: Frame `0`, Script `FrameCycle`
+     with `hold` = `2`.
+  2. Press F5. In mGBA the sprite should flip between two poses about 15 times a
+     second (every 2 frames). Change `hold` to `8`, F5 again → slower flip.
+  3. Unpack: File → Open or create any project that has a sheet (or import
+     `samples\anim_sprite\assets\walk.png` into a scratch project and set its
+     `.meta` frame size if needed). In Assets, select the sheet → Unpack… → cell
+     width/height `16` / `16`. New PNGs appear for non-empty cells; the original
+     sheet stays. Drag one new sprite onto the scene (or Add Sprite), F5 → that
+     single cell draws alone.
+  Result to report: which step failed and what you saw instead.
 
 ## Recent results
 | Date | What | Result | Label |
@@ -224,6 +238,9 @@ the scene's backdrop.
 | 2026-12-06 | **M2.1** Play / movement by hand (Omar): `samples/move_sprite`, F5; remove `;` in `player_controller.cpp` then fix | Broken build: Console red `scripts/player_controller.cpp:11:58: error: expected ';'…` and "Play stopped: make failed…"; after fix, mGBA starts (~1.14 s warm). Arrow-key movement confirmed | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-12-06 | **M2.2** first slice: sheet convert + `.meta` frame grid + generate Frame→tile (`test_assets`, `test_model`, `test_codegen`) | `gbe_tests` 62/62 cases, 1,433 assertions pass | **Automatically tested** |
 | 2026-12-06 | **M2.2** Inspector Frame (undo + reject out of range) + `toImage(frame)` | `gbe_tests` 63/63 cases, 1,448 assertions pass; `gbe_editor` builds | **Automatically tested** |
+| 2026-12-07 | **M2.2** runtime `set_frame` / `set_tile` + golden regen (hello_sprite, move_sprite) | `gbe_tests` 64/64 cases, 1,459 assertions pass; `samples/move_sprite` `make` OK | **Automatically tested** |
+| 2026-12-07 | **M2.2** grid unpack (`unpackGrid`, `unpackSpriteSheet`, empty cells skipped) | `gbe_tests` 66/66 cases, 1,476 assertions pass; `gbe_editor` builds | **Automatically tested** |
+| 2026-12-07 | **M2.2** `samples/anim_sprite` golden + emulator OAM tile 0↔4 (hold=2) | `gbe_tests` 67/67 cases, 1,495 assertions pass; `test_pipeline.py` anim_sprite PASS (frames 2/3/5 tiles 0/4/0; two runs identical) | **Automatically tested**, **Emulator verified** |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations

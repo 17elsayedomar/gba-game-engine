@@ -2,6 +2,7 @@
 
 #include <QFileDialog>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QListWidget>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -22,9 +23,12 @@ AssetsPanel::AssetsPanel(EditorState* state, QWidget* parent)
     auto* buttons = new QHBoxLayout;
     auto* import = new QPushButton("Import PNG...");
     import->setToolTip("Copy a PNG (at most 15 colors + transparency) into assets/");
+    auto* unpack = new QPushButton("Unpack...");
+    unpack->setToolTip("Split the selected sheet into one sprite per grid cell (original kept)");
     auto* add = new QPushButton("Add to Scene");
     add->setToolTip("Create an object showing the selected sprite (or double-click it)");
     buttons->addWidget(import);
+    buttons->addWidget(unpack);
     buttons->addWidget(add);
     buttons->addStretch();
     layout->addLayout(buttons);
@@ -32,6 +36,7 @@ AssetsPanel::AssetsPanel(EditorState* state, QWidget* parent)
     list_->setIconSize(QSize(kThumbSize, kThumbSize));
 
     connect(import, &QPushButton::clicked, this, &AssetsPanel::importDialog);
+    connect(unpack, &QPushButton::clicked, this, &AssetsPanel::unpackSelected);
     connect(add, &QPushButton::clicked, this, &AssetsPanel::addSelectedToScene);
     connect(list_, &QListWidget::itemDoubleClicked, this, &AssetsPanel::addSelectedToScene);
     connect(state_, &EditorState::projectOpened, this, [this] {
@@ -55,6 +60,7 @@ void AssetsPanel::rebuild() {
                         .arg(sprite->height)
                         .arg(sprite->colorCount)
                         .arg(sprite->tileCount());
+            if (sprite->frameCount > 1) text += QString(", %1 frames").arg(sprite->frameCount);
         } else {
             text += "\n(cannot be converted; see Play errors)";
         }
@@ -98,4 +104,32 @@ void AssetsPanel::addSelectedToScene() {
         return doc.addComponent(id, "SpriteRenderer", assetId, diags) || !id.empty();
     });
     state_->select(id);
+}
+
+void AssetsPanel::unpackSelected() {
+    QListWidgetItem* item = list_->currentItem();
+    if (!item || !state_->hasDocument()) return;
+    const std::string assetId = item->data(kIdRole).toString().toStdString();
+    const auto* asset = state_->document().project().findAsset(assetId);
+    if (!asset) return;
+
+    // Default to the sheet's frame size when set, otherwise 16x16 (a common cell).
+    int cellW = asset->hasFrameGrid() ? asset->frameWidth : 16;
+    int cellH = asset->hasFrameGrid() ? asset->frameHeight : 16;
+    bool ok = false;
+    cellW = QInputDialog::getInt(this, "Unpack spritesheet",
+                                 "Cell width (pixels; must be a GBA sprite size):", cellW, 8, 64, 1, &ok);
+    if (!ok) return;
+    cellH = QInputDialog::getInt(this, "Unpack spritesheet",
+                                 "Cell height (pixels; must be a GBA sprite size):", cellH, 8, 64, 1, &ok);
+    if (!ok) return;
+
+    gbe::Diagnostics diags;
+    auto created = state_->document().unpackSprite(assetId, cellW, cellH, diags);
+    state_->report(diags);
+    if (!created) return;
+    state_->log(LogLevel::Info, QString("Unpacked %1 into %2 sprite(s); original sheet kept")
+                                    .arg(QString::fromStdString(Document::assetName(*asset)))
+                                    .arg(created->size()));
+    state_->notifyChanged();
 }

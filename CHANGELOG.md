@@ -4,6 +4,20 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-07 — M2.2: samples/anim_sprite
+- Two-frame `walk.png` sheet + `FrameCycle` script (`hold` frames between flips).
+- Golden codegen test; emulator checks OAM tile 0↔4 and identical repeat runs.
+
+### 2026-12-07 — M2.2: grid spritesheet unpack
+- Assets panel “Unpack…” and `gbe unpack <project> <sprite> --width --height`.
+- One PNG+.meta per non-empty cell (`name_0.png`…); original sheet kept.
+- Empty (fully transparent) cells skipped; existing destinations refuse overwrite.
+
+### 2026-12-07 — M2.2: runtime frame / script animation hook
+- `gbe::Object`: sprite binding fields, `set_frame` (clamps), `tile_index()`.
+- `gbe::sprites::set_tile`; generated `place_sprites` updates position and tile.
+- Scripts: `self.set_frame(n)` or `self.frame = n`. Goldens regenerated.
+
 ### 2026-12-06 — M2.2: Inspector Frame + viewport frame
 - SpriteRenderer Frame spin box (range from the asset); out-of-range rejected with a
   Console message (not clamped). Changing Sprite resets Frame to 0 if needed.

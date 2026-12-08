@@ -1,0 +1,7 @@
+{
+  "format": "gbe.project",
+  "formatVersion": 1,
+  "name": "anim_sprite",
+  "romTitle": "ANIM_SPRITE",
+  "startScene": "scn_3a02c35c8803cb00"
+}

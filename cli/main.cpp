@@ -32,6 +32,8 @@ Usage:
       Create a new project (scene "Main", Makefile, main.cpp, folders).
   gbe import <project> <image.png>
       Import a PNG as a sprite (copied into assets/, plus a .meta file).
+  gbe unpack <project> <sprite> --width <w> --height <h>
+      Split a sheet into one PNG+.meta per non-empty cell (original kept).
   gbe add-sprite <project> --name <name> --sprite <sprite> --x <x> --y <y>
                  [--priority <0-3>] [--scene <scene name>]
       Add an object showing an imported sprite to a scene (default: start scene).
@@ -114,6 +116,25 @@ int commandImport(const Args& args) {
     printDiagnostics(diags);
     if (!meta) return kFailed;
     std::cout << "Imported " << meta->path << " as sprite " << meta->id << "\n";
+    return kOk;
+}
+
+int commandUnpack(const Args& args) {
+    if (args.positional.size() != 2) return kUsage;
+    if (!args.options.count("width") || !args.options.count("height")) {
+        std::cerr << "error: --width and --height are required\n";
+        return kUsage;
+    }
+    auto w = parseInt(args.options.at("width"), "--width");
+    auto h = parseInt(args.options.at("height"), "--height");
+    if (!w || !h) return kUsage;
+    gbe::Diagnostics diags;
+    auto created =
+        gbe::codegen::unpackSpriteSheet(args.positional[0], args.positional[1], *w, *h, diags);
+    printDiagnostics(diags);
+    if (!created) return kFailed;
+    std::cout << "Unpacked " << created->size() << " sprite(s) from " << args.positional[1] << "\n";
+    for (const auto& meta : *created) std::cout << "  " << meta.path << "\n";
     return kOk;
 }
 
@@ -215,6 +236,7 @@ int main(int argc, char** argv) {
     int code = kUsage;
     if (command == "new") code = commandNew(args, argv[0]);
     else if (command == "import") code = commandImport(args);
+    else if (command == "unpack") code = commandUnpack(args);
     else if (command == "add-sprite") code = commandAddSprite(args);
     else if (command == "new-script") code = commandNewScript(args);
     else if (command == "add-script") code = commandAddScript(args);

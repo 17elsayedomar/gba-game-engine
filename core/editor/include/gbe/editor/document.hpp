@@ -130,6 +130,9 @@ public:
     // Copies the PNG into assets/ and writes its .meta (see codegen::importSprite).
     // This is written to disk at once and is not an undo step.
     std::optional<model::AssetMeta> importSprite(const std::filesystem::path& image, Diagnostics& diags);
+    // Grid-unpacks an imported sheet into individual sprites (not undoable).
+    std::optional<std::vector<model::AssetMeta>> unpackSprite(const std::string& assetId, int cellWidth,
+                                                              int cellHeight, Diagnostics& diags);
     // Asset display name: the image's file name without extension ("robot").
     static std::string assetName(const model::AssetMeta& asset);
 

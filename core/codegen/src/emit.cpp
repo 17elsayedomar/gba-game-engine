@@ -162,11 +162,18 @@ std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
     std::vector<std::string> blocks;
     for (const ObjectIR& o : scene.objects) {
         std::vector<std::string> parts;
+        std::string spriteInit;
         if (o.sprite) {
             const AssetPlacement& p = scene.placements[static_cast<size_t>(o.sprite->placement)];
             const SpriteAssetIR& asset = ir.assets[static_cast<size_t>(p.asset)];
-            const int tile =
-                p.firstTile + o.sprite->frame * asset.data.tilesPerFrame();
+            const int tilesPerFrame = asset.data.tilesPerFrame();
+            const int tile = p.firstTile + o.sprite->frame * tilesPerFrame;
+            spriteInit = renderBlock("codegen/scene_object_sprite_init.tmpl",
+                                     {{"oam", std::to_string(o.sprite->oamIndex)},
+                                      {"frame", std::to_string(o.sprite->frame)},
+                                      {"frame_count", std::to_string(asset.data.frameCount)},
+                                      {"first_tile", std::to_string(p.firstTile)},
+                                      {"tiles_per_frame", std::to_string(tilesPerFrame)}});
             parts.push_back(renderBlock("codegen/scene_object_sprite.tmpl",
                                         {{"asset_name", commentSafe(asset.name)},
                                          {"width", std::to_string(asset.data.width)},
@@ -194,6 +201,7 @@ std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
              {"local_x", std::to_string(o.localX)},
              {"local_y", std::to_string(o.localY)},
              {"parent_note", parentNote},
+             {"sprite_init", spriteInit},
              {"body", body}}));
     }
     return join(blocks, "\n");
@@ -211,9 +219,12 @@ std::string placeSprites(const SceneIR& scene) {
     std::vector<std::string> lines;
     for (const ObjectIR& o : scene.objects) {
         if (!o.sprite) continue;
-        lines.push_back("    gbe::sprites::set_position(" + std::to_string(o.sprite->oamIndex) + ",  // " +
-                        quoteName(o.name) + "\n        " + screenCoordinate(o, "x") + ".to_int(),\n        " +
-                        screenCoordinate(o, "y") + ".to_int());");
+        const std::string obj = "objects[" + std::to_string(o.index) + "]";
+        const std::string oam = std::to_string(o.sprite->oamIndex);
+        lines.push_back("    gbe::sprites::set_position(" + oam + ",  // " + quoteName(o.name) + "\n        " +
+                        screenCoordinate(o, "x") + ".to_int(),\n        " + screenCoordinate(o, "y") +
+                        ".to_int());");
+        lines.push_back("    gbe::sprites::set_tile(" + oam + ", " + obj + ".tile_index());");
     }
     if (lines.empty()) return "";
     return renderBlock("codegen/scene_place_sprites.tmpl", {{"lines", join(lines, "\n")}});

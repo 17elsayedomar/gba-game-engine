@@ -390,13 +390,27 @@ frames. Frame 0 uses tiles 0–3; frame 1 uses tiles 4–7 (each 16×16 needs fo
 8×8 tiles).
 
 **In our engine.** Omit the frame keys for a normal one-picture sprite. Set both
-for a sheet. The Inspector's **Frame** field picks which cell to show (undoable;
-out of range is rejected, not clamped). The viewport uses the same frame. Generate
-maps Frame to the OAM tile index. (Unpacking a sheet into separate assets, and
-changing the frame every update from a script, are still coming in M2.2.)
+for a sheet. The Inspector's **Frame** field picks the starting cell (undoable;
+out of range is rejected, not clamped). The viewport shows that frame. In a
+script, call `self.set_frame(n)` (or assign `self.frame`) — `place_sprites()`
+updates the OAM tile each frame. Out-of-range values are **clamped** at runtime
+so the game never shows random tiles. To split a sheet into separate sprite files
+(Assets → **Unpack…**), pick a cell size; empty cells are skipped and the original
+sheet stays.
+
+**Tiny script** (see `samples/anim_sprite/scripts/frame_cycle.cpp`):
+```cpp
+void FrameCycle::update(gbe::Object& self) {
+    if (++tick_ < hold) return;
+    tick_ = 0;
+    self.frame = static_cast<gbe::u16>(self.frame == 0 ? 1 : 0);
+}
+```
+`hold` is a `GBE_PROPERTY` so you can change the speed in the Inspector.
 
 **Terms.** *Frame* = one cell. *Sprite sheet* / *atlas* = the whole grid PNG.
 *OAM tile index* = which 8×8 tile block that sprite entry starts at.
 
 **Where.** `.meta` in `core/model`; cutting in `core/assets/sprite_converter`;
-`frame` → tile in `core/codegen`; Inspector/viewport in `editor/`.
+`frame` → tile in `core/codegen`; `gbe::Object::set_frame` in `runtime/include/gbe/object.hpp`;
+Inspector/viewport in `editor/`.

@@ -6,6 +6,7 @@
 #include "doctest/doctest.h"
 #include "gbe/fixed.hpp"
 #include "gbe/input.hpp"
+#include "gbe/object.hpp"
 #include "gbe/property_text.hpp"
 #include "gbe/script.hpp"
 
@@ -125,4 +126,27 @@ TEST_CASE("input: held, pressed and released from KEYINPUT values") {
 
     input::update(0xFFFF);  // bits above the ten buttons are ignored
     CHECK(!input::held(Key::A));
+}
+
+TEST_CASE("M2.2: Object set_frame clamps and tile_index follows the sheet") {
+    gbe::Object o;
+    o.first_tile = 10;
+    o.tiles_per_frame = 4;
+    o.frame_count = 3;
+    CHECK(o.tile_index() == 10);  // frame 0
+
+    o.set_frame(2);
+    CHECK(o.frame == 2);
+    CHECK(o.tile_index() == 18);  // 10 + 2*4
+
+    o.set_frame(99);
+    CHECK(o.frame == 2);  // clamped to last
+    CHECK(o.tile_index() == 18);
+
+    o.set_frame(-3);
+    CHECK(o.frame == 0);
+    CHECK(o.tile_index() == 10);
+
+    o.frame = 100;  // direct assign out of range: tile_index still clamps
+    CHECK(o.tile_index() == 18);
 }

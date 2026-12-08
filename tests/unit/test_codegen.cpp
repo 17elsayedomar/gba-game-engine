@@ -61,6 +61,22 @@ TEST_CASE("M2.1 acceptance 4: golden files - move_sprite generated/ is reproduce
     CHECK(scene.find("gbe::fixed::from_raw(384)") != std::string::npos);  // 1.5 × 256
 }
 
+TEST_CASE("M2.2 acceptance 5: golden files - anim_sprite generated/ is reproduced exactly") {
+    test::TempDir dir;
+    auto generated = generateCopy(dir.path(), test::animSampleDir());
+    auto golden = test::readTree(test::animSampleDir() / "generated");
+    REQUIRE(generated.size() == golden.size());
+    for (const auto& [name, content] : golden) {
+        INFO("generated/", name, " differs from the checked-in golden file");
+        REQUIRE(generated.count(name));
+        CHECK(generated.at(name) == content);
+    }
+    const std::string& scene = generated.at("gen_scene_main.cpp");
+    CHECK(scene.find(".frame_count = 2,") != std::string::npos);
+    CHECK(scene.find(".tiles_per_frame = 4,") != std::string::npos);
+    CHECK(scene.find("FrameCycle") != std::string::npos);
+}
+
 TEST_CASE("M1.2 acceptance 4: generating twice, in two different folders, gives identical files") {
     test::TempDir a, b;
     fs::path deeper = b.path() / "some other" / "place";
@@ -184,6 +200,9 @@ TEST_CASE("M2.2: a sheet asset loads every frame's tiles and honors SpriteRender
         if (f.name == "gen_scene_main.cpp") sceneCpp = f.content;
     // Frame 1 of an 8x8 sheet (1 tile per frame) → OAM tile index 1.
     CHECK(sceneCpp.find(".tile = 1,") != std::string::npos);
+    CHECK(sceneCpp.find(".frame = 1,") != std::string::npos);
+    CHECK(sceneCpp.find(".frame_count = 2,") != std::string::npos);
+    CHECK(sceneCpp.find("set_tile(0, objects[0].tile_index())") != std::string::npos);
 }
 
 TEST_CASE("objects, parents and several sprites get their own entries, tiles and banks") {

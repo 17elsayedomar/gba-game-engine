@@ -201,6 +201,11 @@ def sprite_position(dump, index):
     return (x - 512 if x >= SCREEN_W else x, y - 256 if y >= SCREEN_H else y)
 
 
+def sprite_tile(dump, index):
+    """Returns the first-tile index (attr2 bits 0-9) of OAM entry `index`."""
+    return oam_entry(dump, index)[2] & 0x3FF
+
+
 # Sprite sizes in pixels, indexed by [shape][size] (shape 0 square, 1 wide, 2 tall).
 _OBJ_SIZES = (
     ((8, 8), (16, 16), (32, 32), (64, 64)),

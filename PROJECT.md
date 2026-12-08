@@ -32,7 +32,7 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 |---|---|
 | Phase | **Phase 2 — Interaction and scripts** (M2.1 ✅; M2.2 next) |
 | Milestone | M2.2 🟨 simple animation + grid spritesheet unpack (confirmed 2026-12-06) |
-| State | M2.2 in progress: sheet convert + Inspector/viewport Frame done. Next: runtime/script frame, grid unpack, sample — `docs/ROADMAP.md` |
+| State | M2.2 ready for Omar hand-test: `samples/anim_sprite` + unpack/Frame/runtime in. Verify Play + Unpack — `docs/ROADMAP.md` |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -85,9 +85,10 @@ Host pipeline (M1.2; build: `docs/TESTING.md` "Commands"):
   per object, tiles and palette banks per asset), template-based emitter,
   `generated/` writer (write if changed, remove stale `gen_*`), `make` runner.
 - Scope limits: one scene profile (`tiled2d`), video mode 0, sprites only (no
-  backgrounds, animation, input or scripts yet).
-- **Automatically tested** (26 unit cases) and **Emulator verified** (automated
-  pipeline test with a frame rebuilt from mGBA memory).
+  backgrounds yet). Input, scripts, multi-frame sheets, and grid unpack are in
+  (M2.1 / M2.2).
+- **Automatically tested** (67 unit cases) and **Emulator verified** (pipeline
+  cases including `anim_sprite` OAM tile flip).
 
 Editor (M1.3, `build\host\bin\Release\gbe_editor.exe`, Qt 6 Widgets):
 - Docked panels: Scene viewport, Hierarchy, Inspector, Assets, Console and Resources.
@@ -109,9 +110,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. Optional: Omar tries the rewritten step 15 (build error in the Console).
-2. M2.1: first check that GDB can inject button presses in mGBA (acceptance 5), then
-   runtime `fixed` + `input`, scanner, `Script` component, generator, editor, sample.
+1. Omar: M2.2 hand-test — Play `samples/anim_sprite`, then Unpack a sheet
+   (`docs/TESTING.md` "M2.2 animation + unpack by hand").
+2. After that: mark M2.2 ✅ and plan the next Phase 2 slice with Omar.
 3. Later editor items: deleting assets, dropping an asset on the Hierarchy, colliders in
    the viewport.
 
@@ -129,10 +130,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
 
 ## Testing status
 
-M1.0 and M1.1 emulator verified, M1.1 also real-hardware verified. M1.2 and M1.3:
-`ctest` 2/2 (unit 37/37 cases; pipeline + emulator test). M1.3 window tested by the
-assistant except mouse drag/snap. `proto_core` 13/13 tests passing; prototype measurements in
-`docs/EDITOR_FRAMEWORKS.md`. Details and labels: `docs/TESTING.md`.
+M1.0–M1.3 as before. M2.1 closed (Omar hand-tested). M2.2 automated: `gbe_tests`
+67/67 (1,495 assertions); `test_pipeline.py` includes `anim_sprite` (OAM tile flip).
+Omar hand-test of Play + Unpack still open. Details: `docs/TESTING.md`.
 
 ## Documentation map
 
@@ -222,4 +222,8 @@ assistant except mouse drag/snap. `proto_core` 13/13 tests passing; prototype me
 - **2026-12-06** — M2.1 closed (Omar Play/mGBA + Console). M2.2 planned (animation +
   grid unpack). First slice: `frameWidth`/`frameHeight` on `.meta`, sheet converter,
   generate Frame→tile. Second: Inspector Frame (reject out of range) + viewport shows
-  that frame. Next: runtime/script frame, unpack, sample + emulator.
+  that frame.
+- **2026-12-07** — M2.2 runtime frame: `Object::set_frame` / `tile_index`,
+  `sprites::set_tile`, generated `place_sprites` applies both. Goldens updated.
+  Grid unpack: Assets “Unpack…”, `gbe unpack`. Sample `anim_sprite` + emulator
+  OAM tile flip. Ready for Omar: Play anim_sprite; Unpack a sheet in the editor.

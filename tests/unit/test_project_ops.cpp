@@ -82,6 +82,39 @@ TEST_CASE("a failed import leaves the project unchanged") {
     CHECK(test::readTree(project) == before);
 }
 
+TEST_CASE("M2.2: unpackSpriteSheet writes one PNG+.meta per non-empty cell") {
+    test::TempDir dir;
+    const fs::path project = dir.path() / "Game";
+    Diagnostics diags;
+    REQUIRE(codegen::createProject(project, "Game", test::engineRuntime(), diags));
+
+    // 16x8 sheet: left red, right empty (transparent) → only cell 0 is written.
+    std::vector<std::uint8_t> rgba(16 * 8 * 4, 0);
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 8; ++x) {
+            std::uint8_t* p = &rgba[(y * 16 + x) * 4];
+            p[0] = 248;
+            p[3] = 255;
+        }
+    }
+    test::writePng(dir.path() / "sheet.png", 16, 8, rgba);
+    auto sheet = codegen::importSprite(project, dir.path() / "sheet.png", diags);
+    REQUIRE_MESSAGE(sheet, diags.format());
+
+    auto created = codegen::unpackSpriteSheet(project, sheet->id, 8, 8, diags);
+    REQUIRE_MESSAGE(created, diags.format());
+    REQUIRE(created->size() == 1);
+    CHECK(created->at(0).path == "assets/sheet_0.png");
+    CHECK(fs::is_regular_file(project / "assets" / "sheet_0.png"));
+    CHECK(fs::is_regular_file(project / "assets" / "sheet_0.png.meta"));
+    CHECK(fs::is_regular_file(project / "assets" / "sheet.png"));  // original kept
+    CHECK_FALSE(fs::exists(project / "assets" / "sheet_1.png"));
+
+    Diagnostics again;
+    CHECK_FALSE(codegen::unpackSpriteSheet(project, sheet->id, 8, 8, again));
+    CHECK(again.format().find("already exists") != std::string::npos);
+}
+
 TEST_CASE("runtime path and MSYS paths for make") {
     Diagnostics diags;
     CHECK(codegen::makeRuntimePath(test::sampleDir(), test::engineRuntime(), diags) == "../../runtime");

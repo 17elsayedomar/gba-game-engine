@@ -9,6 +9,8 @@ Case "hello_sprite": builds samples/hello_sprite with plain `make` (no gbe)
 Case "move_sprite": gbe build samples/move_sprite, then presses Right through
     GDB (see gba_probe.run_and_dump) and checks that the PlayerController script
     moved the robot exactly 1.5 px per frame, the same way in two runs.
+Case "anim_sprite": gbe build samples/anim_sprite; FrameCycle (hold=2) flips the
+    sheet; OAM tile index flips 0 <-> 4; two runs match.
 
 The emulator check reads OAM through GDB (sprite 0 must be at (100, 60)) and
 rebuilds the frame from palette/VRAM/OAM memory (see tests/emulator/gba_probe.py:
@@ -42,6 +44,7 @@ BASH = os.path.join(DEVKITPRO, "msys2", "usr", "bin", "bash.exe")
 ROBOT_PNG = os.path.join(REPO, "samples", "hello_sprite", "assets", "robot.png")
 SAMPLE = os.path.join(REPO, "samples", "hello_sprite")
 MOVE_SAMPLE = os.path.join(REPO, "samples", "move_sprite")
+ANIM_SAMPLE = os.path.join(REPO, "samples", "anim_sprite")
 FRAME = 10
 EXPECTED_POSITION = (100, 60)
 
@@ -182,6 +185,40 @@ def case_move_sprite(update, keep, log):
     log("ok   two runs with the same buttons give identical OAM (1 KiB)")
 
 
+def case_anim_sprite(update, keep, log):
+    # FrameCycle with hold=2 flips the 16x16 sheet (tile 0 <-> tile 4). Use the
+    # input-breakpoint path (same as move_sprite) so timing matches the documented
+    # "call k before frame k" probe; a plain wait_for_vblank break is not reliable
+    # here for OAM contents.
+    run([GBE, "build", ANIM_SAMPLE])
+    log("ok   gbe build samples/anim_sprite")
+    rom = os.path.join(ANIM_SAMPLE, "anim_sprite.gba")
+    elf = os.path.join(ANIM_SAMPLE, "build", "anim_sprite.elf")
+    none = [(1, 200, gba_probe.keyinput_with())]
+
+    early = gba_probe.sprite_tile(gba_probe.run_and_dump(rom, elf, 2, none), 0)
+    if early != 0:
+        raise Failure(f"frame 2: OAM entry 0 tile is {early}, expected 0 (sheet frame 0)")
+    log(f"ok   frame 2: OAM tile {early} (sheet frame 0)")
+
+    mid = gba_probe.sprite_tile(gba_probe.run_and_dump(rom, elf, 3, none), 0)
+    if mid != 4:
+        raise Failure(f"frame 3: OAM entry 0 tile is {mid}, expected 4 (sheet frame 1)")
+    log(f"ok   frame 3: OAM tile {mid} (sheet frame 1 after hold=2)")
+
+    oams = []
+    for attempt in (1, 2):
+        dump = gba_probe.run_and_dump(rom, elf, 5, none)
+        tile = gba_probe.sprite_tile(dump, 0)
+        if tile != 0:
+            raise Failure(f"run {attempt}, frame 5: OAM tile is {tile}, expected 0 (flipped back)")
+        oams.append(dump["oam"])
+    log("ok   frame 5: OAM tile 0 again (flipped back to sheet frame 0)")
+    if oams[0] != oams[1]:
+        raise Failure("two anim_sprite runs gave different OAM contents")
+    log("ok   two runs give identical OAM (1 KiB)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--update", action="store_true", help="rewrite the reference PNGs")
@@ -194,7 +231,8 @@ def main():
         return 2
 
     failed = 0
-    cases = (("new_project", case_new_project), ("hello_sprite", case_hello_sprite), ("move_sprite", case_move_sprite))
+    cases = (("new_project", case_new_project), ("hello_sprite", case_hello_sprite),
+             ("move_sprite", case_move_sprite), ("anim_sprite", case_anim_sprite))
     for name, case in cases:
         print(f"--- {name}")
         try:

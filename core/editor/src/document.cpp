@@ -130,6 +130,20 @@ std::optional<model::AssetMeta> Document::importSprite(const fs::path& image, Di
     return meta;
 }
 
+std::optional<std::vector<model::AssetMeta>> Document::unpackSprite(const std::string& assetId, int cellWidth,
+                                                                    int cellHeight, Diagnostics& diags) {
+    auto created = codegen::unpackSpriteSheet(project_.root, assetId, cellWidth, cellHeight, diags);
+    if (!created) return std::nullopt;
+    auto& assets = project_.assets;
+    for (const model::AssetMeta& meta : *created) {
+        auto at = std::lower_bound(assets.begin(), assets.end(), meta,
+                                   [](const model::AssetMeta& a, const model::AssetMeta& b) { return a.path < b.path; });
+        assets.insert(at, meta);
+    }
+    ++revision_;
+    return created;
+}
+
 std::string Document::assetName(const model::AssetMeta& asset) {
     return fs::path(asset.path).stem().generic_string();
 }

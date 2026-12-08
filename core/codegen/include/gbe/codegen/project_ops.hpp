@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "gbe/common/diagnostics.hpp"
 #include "gbe/model/project.hpp"
@@ -27,6 +28,13 @@ bool createProject(const std::filesystem::path& folder, const std::string& name,
 // (unless it is already there) and writes its .meta sidecar with a new ID.
 std::optional<model::AssetMeta> importSprite(const std::filesystem::path& projectRoot,
                                              const std::filesystem::path& image, Diagnostics& diags);
+
+// Grid-unpacks an imported sprite sheet into one PNG+.meta per non-empty cell.
+// `sprite` is an asset ID, file stem, or project-relative path. The original
+// sheet is left unchanged. Cell size must be a legal GBA sprite size.
+std::optional<std::vector<model::AssetMeta>> unpackSpriteSheet(const std::filesystem::path& projectRoot,
+                                                               const std::string& sprite, int cellWidth,
+                                                               int cellHeight, Diagnostics& diags);
 
 struct NewSpriteObject {
     std::string name;

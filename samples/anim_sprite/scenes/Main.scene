@@ -1,0 +1,38 @@
+{
+  "backgroundColor": "#203060",
+  "format": "gbe.scene",
+  "formatVersion": 1,
+  "id": "scn_3a02c35c8803cb00",
+  "name": "Main",
+  "objects": [
+    {
+      "components": [
+        {
+          "id": "cmp_1111111111111101",
+          "position": [112, 72],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_1111111111111102",
+          "priority": 1,
+          "sprite": "ast_a1b2c3d4e5f60718",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_1111111111111103",
+          "properties": {
+            "hold": 2
+          },
+          "script": "FrameCycle",
+          "type": "Script"
+        }
+      ],
+      "id": "obj_1111111111111100",
+      "name": "Player",
+      "parent": null
+    }
+  ],
+  "profile": "tiled2d",
+  "videoMode": 0
+}

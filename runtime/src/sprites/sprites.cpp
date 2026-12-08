@@ -43,6 +43,12 @@ void set_position(int index, int x, int y) {
     shadow[index].attr1 = static_cast<u16>((shadow[index].attr1 & ~0x1FF) | (x & 0x1FF));
 }
 
+void set_tile(int index, u16 tile) {
+    if (index < 0 || index >= kCount) return;
+    // Attr2 bits 0-9 = tile; keep priority and palette bank.
+    shadow[index].attr2 = static_cast<u16>((shadow[index].attr2 & ~0x3FF) | (tile & 0x3FF));
+}
+
 void hide(int index) {
     if (index < 0 || index >= kCount) return;
     shadow[index].attr0 = kAttr0Hide;

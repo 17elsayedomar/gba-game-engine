@@ -1,4 +1,5 @@
 #include "doctest.h"
+#include "gbe/assets/sheet_unpack.hpp"
 #include "gbe/assets/sprite_converter.hpp"
 #include "test_helpers.hpp"
 
@@ -123,4 +124,26 @@ TEST_CASE("M2.2: a sheet is cut into frames with one shared palette") {
     Diagnostics size;
     CHECK_FALSE(assets::convertSpriteFile(dir.path() / "walk.png", "assets/walk.png", size, 12, 8));
     CHECK(size.format().find("not a GBA sprite size") != std::string::npos);
+}
+
+TEST_CASE("M2.2: unpackGrid skips empty cells and rejects bad sizes") {
+    // 16x8: left opaque, right fully transparent.
+    std::vector<std::uint8_t> rgba(16 * 8 * 4, 0);
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x) {
+            rgba[(y * 16 + x) * 4 + 0] = 255;
+            rgba[(y * 16 + x) * 4 + 3] = 255;
+        }
+    assets::Image image{16, 8, rgba};
+    Diagnostics diags;
+    auto cells = assets::unpackGrid(image, 8, 8, "sheet.png", diags);
+    REQUIRE_MESSAGE(cells, diags.format());
+    REQUIRE(cells->size() == 1);
+    CHECK(cells->at(0).index == 0);
+    CHECK(cells->at(0).image.width == 8);
+
+    Diagnostics empty;
+    assets::Image blank{8, 8, std::vector<std::uint8_t>(8 * 8 * 4, 0)};
+    CHECK_FALSE(assets::unpackGrid(blank, 8, 8, "blank.png", empty));
+    CHECK(empty.format().find("every cell is empty") != std::string::npos);
 }

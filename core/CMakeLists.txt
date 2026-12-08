@@ -31,6 +31,8 @@ gbe_strict_warnings(gbe_model)
 
 add_library(gbe_assets STATIC
     assets/src/sprite_converter.cpp
+    assets/src/png_write.cpp
+    assets/src/sheet_unpack.cpp
     assets/src/stb_image_impl.cpp)
 target_include_directories(gbe_assets PUBLIC assets/include)
 target_link_libraries(gbe_assets PUBLIC gbe_common PRIVATE gbe_third_party_stb)

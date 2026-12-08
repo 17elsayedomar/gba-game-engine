@@ -2,6 +2,8 @@
 
 #include <cctype>
 
+#include "gbe/assets/png_write.hpp"
+#include "gbe/assets/sheet_unpack.hpp"
 #include "gbe/assets/sprite_converter.hpp"
 #include "gbe/codegen/generate.hpp"
 #include "gbe/codegen/template.hpp"
@@ -171,6 +173,76 @@ std::optional<model::AssetMeta> importSprite(const fs::path& projectRoot, const 
     meta.path = rel;
     if (!write(metaPath, model::serializeAssetMeta(meta), diags, project->root)) return std::nullopt;
     return meta;
+}
+
+std::optional<std::vector<model::AssetMeta>> unpackSpriteSheet(const fs::path& projectRoot, const std::string& sprite,
+                                                               int cellWidth, int cellHeight, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return std::nullopt;
+
+    std::vector<const model::AssetMeta*> candidates;
+    for (const model::AssetMeta& asset : project->assets) {
+        bool match = asset.id == sprite || asset.path == sprite ||
+                     fs::path(asset.path).stem().generic_string() == sprite;
+        if (match) candidates.push_back(&asset);
+    }
+    if (candidates.size() != 1) {
+        diags.error(project->projectFile,
+                    candidates.empty() ? "no imported sprite \"" + sprite + "\""
+                                       : "\"" + sprite + "\" matches several sprites; use its path or ID");
+        return std::nullopt;
+    }
+    const model::AssetMeta& source = *candidates[0];
+    const std::string display = source.path;
+    auto image = assets::loadPng(project->root / source.path, display, diags);
+    if (!image) return std::nullopt;
+    auto cells = assets::unpackGrid(*image, cellWidth, cellHeight, display, diags);
+    if (!cells) return std::nullopt;
+
+    // Check conversion and destinations before writing anything.
+    const std::string stem = fs::path(source.path).stem().generic_string();
+    const fs::path assetsFolder = project->root / "assets";
+    std::vector<fs::path> destinations;
+    destinations.reserve(cells->size());
+    for (const assets::UnpackedCell& cell : *cells) {
+        const std::string cellWhere =
+            display + " cell " + std::to_string(cell.index) + " (" + std::to_string(cell.column) + "," +
+            std::to_string(cell.row) + ")";
+        if (!assets::convertSprite4bpp(cell.image, cellWhere, diags)) return std::nullopt;
+
+        const fs::path png = assetsFolder / (stem + "_" + std::to_string(cell.index) + ".png");
+        fs::path metaPath = png;
+        metaPath += ".meta";
+        const std::string rel = relativeGenericPath(png, project->root);
+        std::error_code ec;
+        if (fs::exists(png, ec) || fs::exists(metaPath, ec)) {
+            diags.error(rel, "already exists; rename or remove it before unpacking again");
+            return std::nullopt;
+        }
+        destinations.push_back(png);
+    }
+
+    std::vector<model::AssetMeta> created;
+    created.reserve(cells->size());
+    for (size_t i = 0; i < cells->size(); ++i) {
+        const assets::UnpackedCell& cell = (*cells)[i];
+        const fs::path& png = destinations[i];
+        const std::string rel = relativeGenericPath(png, project->root);
+        std::string writeError = assets::writePng(png, cell.image.width, cell.image.height, cell.image.rgba);
+        if (!writeError.empty()) {
+            diags.error(rel, writeError);
+            return std::nullopt;
+        }
+
+        model::AssetMeta meta;
+        meta.id = newId("ast");
+        meta.path = rel;
+        fs::path metaPath = png;
+        metaPath += ".meta";
+        if (!write(metaPath, model::serializeAssetMeta(meta), diags, project->root)) return std::nullopt;
+        created.push_back(std::move(meta));
+    }
+    return created;
 }
 
 bool addSpriteObject(const fs::path& projectRoot, const NewSpriteObject& request, Diagnostics& diags) {

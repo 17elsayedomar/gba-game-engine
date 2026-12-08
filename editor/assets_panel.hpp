@@ -21,6 +21,7 @@ public slots:
 private:
     void rebuild();
     void addSelectedToScene();
+    void unpackSelected();
 
     EditorState* state_;
     QListWidget* list_;

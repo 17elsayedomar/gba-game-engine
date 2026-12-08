@@ -33,13 +33,14 @@ gbe::Object objects[1];
 // object gets its own copy, with its own values.
 PlayerController player_player_controller;
 
-// Puts every sprite where its object is, in whole pixels (rounded down). A
-// child's position is relative to its parent, so the parents' positions are
-// added.
+// Puts every sprite where its object is, in whole pixels (rounded down), and
+// shows its current frame (self.frame / self.set_frame). A child's position is
+// relative to its parent, so the parents' positions are added.
 void place_sprites() {
     gbe::sprites::set_position(0,  // "Player"
         objects[0].x.to_int(),
         objects[0].y.to_int());
+    gbe::sprites::set_tile(0, objects[0].tile_index());
 }
 
 }  // namespace
@@ -59,9 +60,14 @@ void load() {
     objects[0] = {
         .x = 100,
         .y = 60,
+        .sprite_index = 0,
+        .frame = 0,
+        .frame_count = 1,
+        .first_tile = 0,
+        .tiles_per_frame = 4,
     };
     // SpriteRenderer: shows sprite "robot" (16x16) with sprite entry 0,
-    // priority 1. place_sprites() sets its position.
+    // priority 1. place_sprites() sets its position and frame.
     gbe::sprites::set(0, {
         .tile = 0,
         .palette_bank = 0,
