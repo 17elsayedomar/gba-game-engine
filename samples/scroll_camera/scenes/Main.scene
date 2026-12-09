@@ -1,0 +1,55 @@
+{
+  "backgroundColor": "#000000",
+  "format": "gbe.scene",
+  "formatVersion": 1,
+  "id": "scn_9d516515f3e095d1",
+  "name": "Main",
+  "objects": [
+    {
+      "components": [
+        {
+          "id": "cmp_88bb4bb9802da497",
+          "position": [100, 60],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_186781d85397e832",
+          "priority": 1,
+          "sprite": "ast_1c95f7c7bc0e6144",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_59f972d2ea79b439",
+          "properties": {},
+          "script": "CameraFollow",
+          "type": "Script"
+        }
+      ],
+      "id": "obj_b917db327151fa6a",
+      "name": "Player",
+      "parent": null
+    },
+    {
+      "components": [
+        {
+          "id": "cmp_91c16a4f5bb622f3",
+          "position": [200, 80],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_6f8179d57a848a28",
+          "priority": 1,
+          "sprite": "ast_cafebabe00001234",
+          "type": "SpriteRenderer"
+        }
+      ],
+      "id": "obj_3299ec2ac68aaa80",
+      "name": "Landmark",
+      "parent": null
+    }
+  ],
+  "profile": "tiled2d",
+  "videoMode": 0
+}

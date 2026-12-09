@@ -1,6 +1,11 @@
 #include "scene_view.hpp"
 
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QEvent>
 #include <QGraphicsPixmapItem>
+#include <QMimeData>
 #include <QGraphicsRectItem>
 #include <QGraphicsSimpleTextItem>
 #include <QMouseEvent>
@@ -12,6 +17,7 @@
 #include <cmath>
 #include <set>
 
+#include "asset_drag.hpp"
 #include "editor_state.hpp"
 
 using gbe::editor::Point;
@@ -42,6 +48,10 @@ SceneView::SceneView(EditorState* state, QWidget* parent)
     setBackgroundBrush(QColor(40, 40, 46));
     setTransformationAnchor(AnchorUnderMouse);  // zoom towards the mouse
     setMouseTracking(true);
+    setAcceptDrops(true);
+    viewport()->setAcceptDrops(true);
+    // QGraphicsView delivers some drops to the viewport child; filter those too.
+    viewport()->installEventFilter(this);
 
     // Outside the GBA screen: a slightly lighter area marks the whole canvas.
     canvas_->addRect(kCanvas, Qt::NoPen, QColor(52, 52, 60))->setZValue(-3000);
@@ -250,6 +260,87 @@ void SceneView::wheelEvent(QWheelEvent* event) {
     wheelAccumulated_ -= steps * 120;
     if (steps != 0) zoomBy(steps);
     event->accept();
+}
+
+void SceneView::dragEnterEvent(QDragEnterEvent* event) {
+    if (event->mimeData() && event->mimeData()->hasFormat(kGbeAssetIdsMime) && state_->hasDocument()) {
+        event->acceptProposedAction();
+        return;
+    }
+    QGraphicsView::dragEnterEvent(event);
+}
+
+void SceneView::dragMoveEvent(QDragMoveEvent* event) {
+    if (event->mimeData() && event->mimeData()->hasFormat(kGbeAssetIdsMime) && state_->hasDocument()) {
+        event->acceptProposedAction();
+        return;
+    }
+    QGraphicsView::dragMoveEvent(event);
+}
+
+bool SceneView::placeDroppedAssets(const QMimeData* mime, const QPointF& viewPos) {
+    const QStringList ids = gbeAssetIdsFrom(mime);
+    if (ids.isEmpty() || !state_->hasDocument()) return false;
+    const QPoint gba = toGba(viewPos);
+    std::string lastId;
+    int placed = 0;
+    for (const QString& idText : ids) {
+        const std::string assetId = idText.toStdString();
+        const auto* asset = state_->document().project().findAsset(assetId);
+        const auto* sprite = state_->document().sprite(assetId);
+        if (!asset || !sprite) continue;
+        const int x = gba.x() - sprite->width / 2 + (placed % 4) * 8;
+        const int y = gba.y() - sprite->height / 2 + (placed / 4) * 8;
+        state_->apply([&](gbe::editor::Document& doc, gbe::Diagnostics& diags) {
+            lastId = doc.createObject(doc.uniqueObjectName(gbe::editor::Document::assetName(*asset)), x, y);
+            return doc.addComponent(lastId, "SpriteRenderer", assetId, diags) || !lastId.empty();
+        });
+        ++placed;
+    }
+    if (placed == 0) {
+        state_->log(LogLevel::Error, "Dropped sheets only — Unpack or set frame size first");
+        return false;
+    }
+    if (!lastId.empty()) state_->select(lastId);
+    if (placed > 1) state_->log(LogLevel::Info, QString("Added %1 sprites to the scene").arg(placed));
+    return true;
+}
+
+void SceneView::dropEvent(QDropEvent* event) {
+    // Event may arrive on the view; map into viewport space for toGba.
+    const QPoint viewPos = viewport()->mapFrom(this, event->position().toPoint());
+    if (placeDroppedAssets(event->mimeData(), viewPos)) event->acceptProposedAction();
+    else event->ignore();
+}
+
+bool SceneView::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == viewport()) {
+        switch (event->type()) {
+            case QEvent::DragEnter:
+                if (auto* e = static_cast<QDragEnterEvent*>(event);
+                    e->mimeData() && e->mimeData()->hasFormat(kGbeAssetIdsMime) && state_->hasDocument()) {
+                    e->acceptProposedAction();
+                    return true;
+                }
+                break;
+            case QEvent::DragMove:
+                if (auto* e = static_cast<QDragMoveEvent*>(event);
+                    e->mimeData() && e->mimeData()->hasFormat(kGbeAssetIdsMime) && state_->hasDocument()) {
+                    e->acceptProposedAction();
+                    return true;
+                }
+                break;
+            case QEvent::Drop: {
+                auto* e = static_cast<QDropEvent*>(event);
+                if (placeDroppedAssets(e->mimeData(), e->position())) e->acceptProposedAction();
+                else e->ignore();
+                return true;
+            }
+            default:
+                break;
+        }
+    }
+    return QGraphicsView::eventFilter(watched, event);
 }
 
 void SceneView::drawForeground(QPainter* painter, const QRectF& rect) {

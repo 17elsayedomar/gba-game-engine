@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "doctest.h"
 #include "gbe/build/make_runner.hpp"
 #include "gbe/codegen/generate.hpp"
@@ -113,6 +115,84 @@ TEST_CASE("M2.2: unpackSpriteSheet writes one PNG+.meta per non-empty cell") {
     Diagnostics again;
     CHECK_FALSE(codegen::unpackSpriteSheet(project, sheet->id, 8, 8, again));
     CHECK(again.format().find("already exists") != std::string::npos);
+}
+
+TEST_CASE("oversized sheet imports for unpack without being a GBA size") {
+    test::TempDir dir;
+    const fs::path project = dir.path() / "Game";
+    Diagnostics diags;
+    REQUIRE(codegen::createProject(project, "Game", test::engineRuntime(), diags));
+
+    // 24x8 is not a GBA OBJ size; magenta fill + one red pixel in the left cell.
+    std::vector<std::uint8_t> rgba(24 * 8 * 4, 0);
+    for (size_t i = 0; i < rgba.size(); i += 4) {
+        rgba[i] = 255;
+        rgba[i + 2] = 255;
+        rgba[i + 3] = 255;
+    }
+    rgba[(3 * 24 + 3) * 4 + 0] = 248;
+    rgba[(3 * 24 + 3) * 4 + 1] = 0;
+    rgba[(3 * 24 + 3) * 4 + 2] = 0;
+    rgba[(3 * 24 + 3) * 4 + 3] = 255;
+
+    test::writePng(dir.path() / "wide.png", 24, 8, rgba);
+    auto sheet = codegen::importSprite(project, dir.path() / "wide.png", diags);
+    REQUIRE_MESSAGE(sheet, diags.format());
+    CHECK(diags.format().find("imported as a sheet") != std::string::npos);
+
+    auto created = codegen::unpackSpriteSheet(project, sheet->id, 8, 8, diags);
+    REQUIRE_MESSAGE(created, diags.format());
+    REQUIRE(created->size() == 1);
+    CHECK(created->at(0).path == "assets/wide_0.png");
+}
+
+TEST_CASE("asset delete / rename / move / folders") {
+    test::TempDir dir;
+    const fs::path project = dir.path() / "Game";
+    Diagnostics diags;
+    REQUIRE(codegen::createProject(project, "Game", test::engineRuntime(), diags));
+    auto meta = codegen::importSprite(project, test::sampleDir() / "assets" / "robot.png", diags);
+    REQUIRE(meta);
+
+    REQUIRE_MESSAGE(codegen::createAssetFolder(project, "enemies", diags), diags.format());
+    CHECK(fs::is_directory(project / "assets" / "enemies"));
+    auto folders = codegen::listAssetFolders(project);
+    REQUIRE(std::find(folders.begin(), folders.end(), "assets/enemies") != folders.end());
+
+    auto moved = codegen::moveAsset(project, meta->id, "enemies", diags);
+    REQUIRE_MESSAGE(moved, diags.format());
+    CHECK(moved->path == "assets/enemies/robot.png");
+    CHECK(moved->id == meta->id);
+    CHECK(fs::is_regular_file(project / "assets" / "enemies" / "robot.png"));
+    CHECK(fs::is_regular_file(project / "assets" / "enemies" / "robot.png.meta"));
+    CHECK_FALSE(fs::exists(project / "assets" / "robot.png"));
+
+    auto renamed = codegen::renameAsset(project, moved->id, "hero", diags);
+    REQUIRE_MESSAGE(renamed, diags.format());
+    CHECK(renamed->path == "assets/enemies/hero.png");
+    CHECK(renamed->id == meta->id);
+
+    // Still referenced → refuse delete.
+    codegen::NewSpriteObject request;
+    request.name = "Player";
+    request.sprite = renamed->id;
+    request.x = 10;
+    request.y = 10;
+    REQUIRE(codegen::addSpriteObject(project, request, diags));
+    Diagnostics used;
+    CHECK_FALSE(codegen::deleteAsset(project, renamed->id, used));
+    CHECK(used.format().find("still used") != std::string::npos);
+
+    // Unused second sprite can be deleted; then the empty folder.
+    auto spare = codegen::importSprite(project, test::sampleDir() / "assets" / "robot.png", diags);
+    // Same filename already under enemies/ as hero — import copies as assets/robot.png again.
+    REQUIRE_MESSAGE(spare, diags.format());
+    REQUIRE_MESSAGE(codegen::deleteAsset(project, spare->id, diags), diags.format());
+    CHECK_FALSE(fs::exists(project / spare->path));
+
+    Diagnostics notEmpty;
+    CHECK_FALSE(codegen::deleteAssetFolder(project, "enemies", notEmpty));
+    CHECK(notEmpty.format().find("not empty") != std::string::npos);
 }
 
 TEST_CASE("runtime path and MSYS paths for make") {

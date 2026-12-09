@@ -6,6 +6,10 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QEvent>
 #include <QFormLayout>
 #include <QInputDialog>
 #include <QGroupBox>
@@ -19,6 +23,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "asset_drag.hpp"
 #include "editor_state.hpp"
 #include "gbe/scripts/scripts.hpp"
 
@@ -55,9 +60,110 @@ InspectorPanel::InspectorPanel(EditorState* state, QWidget* parent) : QWidget(pa
     outer->addWidget(scroll);
     layout_ = new QVBoxLayout(inner);
     layout_->setContentsMargins(4, 4, 4, 4);
+    setAcceptDrops(true);
+    scroll->setAcceptDrops(true);
+    scroll->viewport()->setAcceptDrops(true);
+    inner->setAcceptDrops(true);
+    scroll->installEventFilter(this);
+    scroll->viewport()->installEventFilter(this);
+    inner->installEventFilter(this);
+    setToolTip("Drop a sprite from Assets to set it on the selected object");
     connect(state_, &EditorState::documentChanged, this, &InspectorPanel::refresh);
     connect(state_, &EditorState::selectionChanged, this, &InspectorPanel::refresh);
     refresh();
+}
+
+bool InspectorPanel::acceptAssetDrag(QDragEnterEvent* event) const {
+    return event->mimeData() && event->mimeData()->hasFormat(kGbeAssetIdsMime) && state_->hasDocument() &&
+           !state_->selected().empty();
+}
+
+bool InspectorPanel::acceptAssetDrag(QDragMoveEvent* event) const {
+    return event->mimeData() && event->mimeData()->hasFormat(kGbeAssetIdsMime) && state_->hasDocument() &&
+           !state_->selected().empty();
+}
+
+void InspectorPanel::dragEnterEvent(QDragEnterEvent* event) {
+    if (acceptAssetDrag(event)) {
+        event->acceptProposedAction();
+        return;
+    }
+    QWidget::dragEnterEvent(event);
+}
+
+void InspectorPanel::dragMoveEvent(QDragMoveEvent* event) {
+    if (acceptAssetDrag(event)) {
+        event->acceptProposedAction();
+        return;
+    }
+    QWidget::dragMoveEvent(event);
+}
+
+void InspectorPanel::applyDroppedAssets(QDropEvent* event) {
+    const QStringList ids = gbeAssetIdsFrom(event->mimeData());
+    const std::string objectId = state_->selected();
+    if (ids.isEmpty() || objectId.empty() || !state_->hasDocument()) {
+        event->ignore();
+        return;
+    }
+
+    std::string assetId;
+    for (const QString& id : ids) {
+        if (state_->document().sprite(id.toStdString())) {
+            assetId = id.toStdString();
+            break;
+        }
+    }
+    if (assetId.empty()) {
+        state_->log(LogLevel::Error, "Dropped sheet only — Unpack or set frame size first");
+        event->ignore();
+        return;
+    }
+
+    const auto* object = gbe::editor::findObject(state_->document().scene(), objectId);
+    if (!object) {
+        event->ignore();
+        return;
+    }
+    if (const auto* renderer = gbe::editor::findComponent(*object, "SpriteRenderer")) {
+        const std::string componentId = renderer->id;
+        state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+            return doc.setComponentField(objectId, componentId, "sprite", assetId, 0, diags);
+        });
+    } else {
+        state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+            return doc.addComponent(objectId, "SpriteRenderer", assetId, diags);
+        });
+    }
+    if (ids.size() > 1) {
+        state_->log(LogLevel::Info, "Applied the first convertible sprite from the selection");
+    }
+    event->acceptProposedAction();
+}
+
+void InspectorPanel::dropEvent(QDropEvent* event) { applyDroppedAssets(event); }
+
+bool InspectorPanel::eventFilter(QObject* watched, QEvent* event) {
+    switch (event->type()) {
+        case QEvent::DragEnter:
+            if (auto* e = static_cast<QDragEnterEvent*>(event); acceptAssetDrag(e)) {
+                e->acceptProposedAction();
+                return true;
+            }
+            break;
+        case QEvent::DragMove:
+            if (auto* e = static_cast<QDragMoveEvent*>(event); acceptAssetDrag(e)) {
+                e->acceptProposedAction();
+                return true;
+            }
+            break;
+        case QEvent::Drop:
+            applyDroppedAssets(static_cast<QDropEvent*>(event));
+            return true;
+        default:
+            break;
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 int InspectorPanel::session() {

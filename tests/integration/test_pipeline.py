@@ -45,6 +45,7 @@ ROBOT_PNG = os.path.join(REPO, "samples", "hello_sprite", "assets", "robot.png")
 SAMPLE = os.path.join(REPO, "samples", "hello_sprite")
 MOVE_SAMPLE = os.path.join(REPO, "samples", "move_sprite")
 ANIM_SAMPLE = os.path.join(REPO, "samples", "anim_sprite")
+SCROLL_SAMPLE = os.path.join(REPO, "samples", "scroll_camera")
 FRAME = 10
 EXPECTED_POSITION = (100, 60)
 
@@ -185,6 +186,34 @@ def case_move_sprite(update, keep, log):
     log("ok   two runs with the same buttons give identical OAM (1 KiB)")
 
 
+def case_scroll_camera(update, keep, log):
+    # CameraFollow centers the player (~112, 72 on screen). After 30 frames of
+    # Right at speed 1.5, world x is 145 but OAM stays at 112 because the camera
+    # moved with the player.
+    run([GBE, "build", SCROLL_SAMPLE])
+    log("ok   gbe build samples/scroll_camera")
+    rom = os.path.join(SCROLL_SAMPLE, "scroll_camera.gba")
+    elf = os.path.join(SCROLL_SAMPLE, "build", "scroll_camera.elf")
+    right = [(1, 40, gba_probe.keyinput_with("Right"))]
+
+    early = gba_probe.sprite_position(gba_probe.run_and_dump(rom, elf, 2, right), 0)
+    if early != (112, 72):
+        raise Failure(f"frame 2: OAM entry 0 is at {early}, expected (112, 72) (camera centered)")
+    log(f"ok   frame 2: OAM entry 0 at {early} (camera already following)")
+
+    oams = []
+    for attempt in (1, 2):
+        dump = gba_probe.run_and_dump(rom, elf, 40, right)
+        position = gba_probe.sprite_position(dump, 0)
+        if position != (112, 72):
+            raise Failure(f"run {attempt}, frame 40: OAM entry 0 is at {position}, expected (112, 72)")
+        oams.append(dump["oam"])
+    log("ok   frame 40 (30 frames of Right): OAM entry 0 still at (112, 72) — camera scrolled")
+    if oams[0] != oams[1]:
+        raise Failure("two scroll_camera runs gave different OAM contents")
+    log("ok   two runs give identical OAM (1 KiB)")
+
+
 def case_anim_sprite(update, keep, log):
     # FrameCycle with hold=2 flips the 16x16 sheet (tile 0 <-> tile 4). Use the
     # input-breakpoint path (same as move_sprite) so timing matches the documented
@@ -232,7 +261,8 @@ def main():
 
     failed = 0
     cases = (("new_project", case_new_project), ("hello_sprite", case_hello_sprite),
-             ("move_sprite", case_move_sprite), ("anim_sprite", case_anim_sprite))
+             ("move_sprite", case_move_sprite), ("anim_sprite", case_anim_sprite),
+             ("scroll_camera", case_scroll_camera))
     for name, case in cases:
         print(f"--- {name}")
         try:

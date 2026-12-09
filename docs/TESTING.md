@@ -63,9 +63,10 @@ python tests\integration\test_pipeline.py             # CLI end to end + emulato
 python tests\integration\test_pipeline.py --update    # rewrite reference PNGs (inspect them!)
 ```
 
-### Golden files (M1.2 / M2.1 / M2.2)
-`samples/hello_sprite/generated/`, `samples/move_sprite/generated/`, and
-`samples/anim_sprite/generated/` are golden outputs: unit tests regenerate each
+### Golden files (M1.2 / M2.1 / M2.2 / M2.3)
+`samples/hello_sprite/generated/`, `samples/move_sprite/generated/`,
+`samples/anim_sprite/generated/`, and `samples/scroll_camera/generated/` are golden
+outputs: unit tests regenerate each
 sample in a temporary copy and compare every file byte for byte. After an
 intentional generator or template change, run `gbe generate` on each sample,
 review the diffs in Git, and commit them together with the change.
@@ -190,6 +191,19 @@ the scene's backdrop.
      width/height `16` / `16`. New PNGs appear for non-empty cells; the original
      sheet stays. Drag one new sprite onto the scene (or Add Sprite), F5 → that
      single cell draws alone.
+  4. Assets tidy-up: right-click → New Folder… (e.g. `enemies`), Move to Folder…,
+     Rename…, Delete (refuses if the scene still uses the sprite). Delete key also
+     deletes the selection.      Ctrl/Shift-click several sprites → batch Move or Delete.
+     Filter dropdown: Sheets shows oversized/multi-frame sheets only.
+     Drag selection onto a folder, the Scene viewport, or the Inspector (with an
+     object selected) to move / place / assign the sprite.
+  Result to report: which step failed and what you saw instead.
+- **M2.3 camera by hand** (use a freshly built `gbe_editor.exe`; open
+  `samples\scroll_camera\scroll_camera.gbeproj`):
+  1. Viewport: Player = robot near (100, 60); Landmark = cyan square near (200, 80).
+  2. F5: robot stays near the middle of mGBA while you hold the D-pad; the cyan
+     square slides the other way (that is the camera scrolling, not inverted keys).
+     Inspector world X/Y on Player still change when you move.
   Result to report: which step failed and what you saw instead.
 
 ## Recent results
@@ -241,6 +255,12 @@ the scene's backdrop.
 | 2026-12-07 | **M2.2** runtime `set_frame` / `set_tile` + golden regen (hello_sprite, move_sprite) | `gbe_tests` 64/64 cases, 1,459 assertions pass; `samples/move_sprite` `make` OK | **Automatically tested** |
 | 2026-12-07 | **M2.2** grid unpack (`unpackGrid`, `unpackSpriteSheet`, empty cells skipped) | `gbe_tests` 66/66 cases, 1,476 assertions pass; `gbe_editor` builds | **Automatically tested** |
 | 2026-12-07 | **M2.2** `samples/anim_sprite` golden + emulator OAM tile 0↔4 (hold=2) | `gbe_tests` 67/67 cases, 1,495 assertions pass; `test_pipeline.py` anim_sprite PASS (frames 2/3/5 tiles 0/4/0; two runs identical) | **Automatically tested**, **Emulator verified** |
+| 2026-12-08 | Assets delete / rename / move / folders (`test_project_ops`) | `gbe_tests` 68/68 cases, 1,517 assertions pass; `gbe_editor` builds | **Automatically tested** |
+| 2026-12-08 | Unpack corner-key punch + oversized sheet import | `gbe_tests` 70/70 cases, 1,532 assertions pass; `gbe_editor` builds | **Automatically tested** |
+| 2026-12-08 | Assets multi-select + All/Sprites/Sheets filter | `gbe_editor` builds; unit tests still 70/70 | **Automatically tested** (build) |
+| 2026-12-08 | **M2.2** hand-test (Omar): Play anim, unpack, any-size import, folders, multi-select, drag | Works as described | **Manually tested** |
+| 2026-12-08 | **M2.3** camera + `scroll_camera` (follow keeps OAM at 112,72) | `gbe_tests` 72/72; `move_sprite` + `scroll_camera` pipeline PASS | **Automatically tested**, **Emulator verified** |
+| 2026-12-09 | **M2.3** Play by hand (Omar): camera follow; cyan Landmark slides opposite | Works; earlier confusion was two identical robots | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations

@@ -4,6 +4,7 @@
 #include <initializer_list>
 
 #include "doctest/doctest.h"
+#include "gbe/camera.hpp"
 #include "gbe/fixed.hpp"
 #include "gbe/input.hpp"
 #include "gbe/object.hpp"
@@ -31,6 +32,19 @@ TEST_CASE("fixed: 24.8 arithmetic") {
     fixed x = 10;
     x += 1;  // a whole number means pixels
     CHECK(x.raw == 11 * 256);
+}
+
+TEST_CASE("M2.3 camera: screen = world - camera (fixed)") {
+    gbe::camera::reset();
+    CHECK(gbe::camera::x == fixed{});
+    CHECK(gbe::camera::y == fixed{});
+    gbe::camera::x = 40;
+    gbe::camera::y = 20;
+    const fixed world_x = 100;
+    const fixed world_y = 60;
+    CHECK((world_x - gbe::camera::x).to_int() == 60);
+    CHECK((world_y - gbe::camera::y).to_int() == 40);
+    gbe::camera::reset();
 }
 
 TEST_CASE("fixed: to_int rounds down, also below zero") {

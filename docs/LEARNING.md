@@ -414,3 +414,33 @@ void FrameCycle::update(gbe::Object& self) {
 **Where.** `.meta` in `core/model`; cutting in `core/assets/sprite_converter`;
 `frame` → tile in `core/codegen`; `gbe::Object::set_frame` in `runtime/include/gbe/object.hpp`;
 Inspector/viewport in `editor/`.
+
+---
+
+## 7. Camera (looking at a bigger world)
+
+**Problem.** The GBA screen is only 240×160 pixels. A level is often larger. If
+object positions meant “pixels on the screen,” nothing could exist off the edges.
+
+**Idea.** Keep two ideas separate:
+- **World** position — where the object really is (`self.x` / `self.y`).
+- **Camera** — the top-left corner of the window looking at the world
+  (`gbe::camera::x` / `y`).
+
+Each frame: **screen = world − camera**. That number goes into OAM.
+
+**Analogy.** The screen is a cardboard cutout. Sliding the paper (the world)
+underneath is the same as moving the camera the other way.
+
+**Tiny example.** Player at world (145, 60), camera at (33, −12) → drawn at
+(112, 72) — near the middle of the screen.
+
+**In our engine.** `place_sprites()` subtracts the camera. Scripts assign
+`gbe::camera::x` / `y` (see `samples/scroll_camera`). Scene load calls
+`gbe::camera::reset()` so each Play starts at (0, 0). The Inspector still shows
+**world** coordinates.
+
+**Terms.** *World space* vs *screen space*. *Camera* / *scroll offset*.
+
+**Where.** `runtime/include/gbe/camera.hpp`; generated `place_sprites` in
+`core/codegen/src/emit.cpp`.

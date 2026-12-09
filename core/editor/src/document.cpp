@@ -144,6 +144,63 @@ std::optional<std::vector<model::AssetMeta>> Document::unpackSprite(const std::s
     return created;
 }
 
+bool Document::deleteAsset(const std::string& assetId, Diagnostics& diags) {
+    if (!codegen::deleteAsset(project_.root, assetId, diags)) return false;
+    auto& assets = project_.assets;
+    assets.erase(std::remove_if(assets.begin(), assets.end(),
+                                [&](const model::AssetMeta& a) { return a.id == assetId; }),
+                 assets.end());
+    spriteCache_.erase(assetId);
+    ++revision_;
+    return true;
+}
+
+std::optional<model::AssetMeta> Document::renameAsset(const std::string& assetId, const std::string& newStem,
+                                                      Diagnostics& diags) {
+    auto updated = codegen::renameAsset(project_.root, assetId, newStem, diags);
+    if (!updated) return std::nullopt;
+    for (model::AssetMeta& asset : project_.assets) {
+        if (asset.id == updated->id) {
+            asset.path = updated->path;
+            break;
+        }
+    }
+    std::sort(project_.assets.begin(), project_.assets.end(),
+              [](const model::AssetMeta& a, const model::AssetMeta& b) { return a.path < b.path; });
+    spriteCache_.erase(updated->id);  // path changed; reload next thumb
+    ++revision_;
+    return updated;
+}
+
+std::optional<model::AssetMeta> Document::moveAsset(const std::string& assetId, const std::string& folder,
+                                                    Diagnostics& diags) {
+    auto updated = codegen::moveAsset(project_.root, assetId, folder, diags);
+    if (!updated) return std::nullopt;
+    for (model::AssetMeta& asset : project_.assets) {
+        if (asset.id == updated->id) {
+            asset.path = updated->path;
+            break;
+        }
+    }
+    std::sort(project_.assets.begin(), project_.assets.end(),
+              [](const model::AssetMeta& a, const model::AssetMeta& b) { return a.path < b.path; });
+    spriteCache_.erase(updated->id);
+    ++revision_;
+    return updated;
+}
+
+bool Document::createAssetFolder(const std::string& folder, Diagnostics& diags) {
+    if (!codegen::createAssetFolder(project_.root, folder, diags)) return false;
+    ++revision_;
+    return true;
+}
+
+bool Document::deleteAssetFolder(const std::string& folder, Diagnostics& diags) {
+    if (!codegen::deleteAssetFolder(project_.root, folder, diags)) return false;
+    ++revision_;
+    return true;
+}
+
 std::string Document::assetName(const model::AssetMeta& asset) {
     return fs::path(asset.path).stem().generic_string();
 }

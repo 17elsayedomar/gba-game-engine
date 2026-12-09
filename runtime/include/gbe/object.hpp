@@ -7,9 +7,10 @@
 // decided when building. Each generated scene has a table of these, one per
 // object, in hierarchy order (gen_scene_*.cpp: `objects`).
 //
-// Scripts receive `self` as a reference to one of these. Change x/y to move;
-// change frame (or call set_frame) to pick a picture from a sprite sheet.
-// place_sprites() then copies position and tile into the shadow OAM.
+// Scripts receive `self` as a reference to one of these. Change x/y to move
+// in the WORLD (not necessarily on screen); change frame (or call set_frame)
+// to pick a picture from a sprite sheet. place_sprites() writes
+// screen = world − gbe::camera into the shadow OAM.
 // =============================================================================
 
 #include "gbe/fixed.hpp"
@@ -18,8 +19,8 @@
 namespace gbe {
 
 struct Object {
-    // Position in pixels, relative to the parent object (or to the screen's
-    // top-left corner if it has none). Sprites are drawn at the whole-pixel part.
+    // World position in pixels, relative to the parent (or to the world origin
+    // if it has none). Sprites are drawn at world − camera (whole pixels).
     fixed x;
     fixed y;
 

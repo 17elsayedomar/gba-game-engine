@@ -77,6 +77,22 @@ TEST_CASE("M2.2 acceptance 5: golden files - anim_sprite generated/ is reproduce
     CHECK(scene.find("FrameCycle") != std::string::npos);
 }
 
+TEST_CASE("M2.3: golden files - scroll_camera generated/ is reproduced exactly") {
+    test::TempDir dir;
+    auto generated = generateCopy(dir.path(), test::scrollSampleDir());
+    auto golden = test::readTree(test::scrollSampleDir() / "generated");
+    REQUIRE(generated.size() == golden.size());
+    for (const auto& [name, content] : golden) {
+        INFO("generated/", name, " differs from the checked-in golden file");
+        REQUIRE(generated.count(name));
+        CHECK(generated.at(name) == content);
+    }
+    const std::string& scene = generated.at("gen_scene_main.cpp");
+    CHECK(scene.find("gbe::camera::x") != std::string::npos);
+    CHECK(scene.find("CameraFollow") != std::string::npos);
+    CHECK(scene.find("gbe::camera::reset()") != std::string::npos);
+}
+
 TEST_CASE("M1.2 acceptance 4: generating twice, in two different folders, gives identical files") {
     test::TempDir a, b;
     fs::path deeper = b.path() / "some other" / "place";

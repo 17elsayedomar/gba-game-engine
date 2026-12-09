@@ -147,3 +147,34 @@ TEST_CASE("M2.2: unpackGrid skips empty cells and rejects bad sizes") {
     CHECK_FALSE(assets::unpackGrid(blank, 8, 8, "blank.png", empty));
     CHECK(empty.format().find("every cell is empty") != std::string::npos);
 }
+
+TEST_CASE("unpackGrid punches corner background key to transparent") {
+    // Magenta sheet; left cell has a red pixel (not at 0,0); right cell is only magenta.
+    std::vector<std::uint8_t> rgba(16 * 8 * 4, 0);
+    for (size_t i = 0; i < rgba.size(); i += 4) {
+        rgba[i] = 255;
+        rgba[i + 2] = 255;
+        rgba[i + 3] = 255;  // opaque magenta
+    }
+    rgba[(2 * 16 + 2) * 4 + 0] = 248;
+    rgba[(2 * 16 + 2) * 4 + 1] = 0;
+    rgba[(2 * 16 + 2) * 4 + 2] = 0;
+    rgba[(2 * 16 + 2) * 4 + 3] = 255;
+
+    assets::Image image{16, 8, rgba};
+    auto key = assets::detectBackgroundKey(image);
+    REQUIRE(key);
+    CHECK(key->r == 255);
+    CHECK(key->b == 255);
+
+    Diagnostics diags;
+    auto cells = assets::unpackGrid(image, 8, 8, "magenta.png", diags);
+    REQUIRE_MESSAGE(cells, diags.format());
+    REQUIRE(cells->size() == 1);
+    CHECK(cells->at(0).index == 0);
+    // Magenta pixels in the kept cell are now transparent.
+    const auto& out = cells->at(0).image.rgba;
+    CHECK(out[3] == 0);  // corner was magenta → alpha 0
+    CHECK(out[(2 * 8 + 2) * 4 + 3] == 255);
+    CHECK(out[(2 * 8 + 2) * 4 + 0] == 248);
+}

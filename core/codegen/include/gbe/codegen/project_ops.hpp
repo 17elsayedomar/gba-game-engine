@@ -24,17 +24,45 @@ namespace gbe::codegen {
 bool createProject(const std::filesystem::path& folder, const std::string& name,
                    const std::filesystem::path& engineRuntime, Diagnostics& diags);
 
-// Imports a PNG as a sprite: checks that it converts, copies it into assets/
-// (unless it is already there) and writes its .meta sidecar with a new ID.
+// Imports a PNG into assets/ with a .meta sidecar. Legal GBA sizes are checked
+// as sprites (≤15 colors + transparency). Larger images are kept as sheets for
+// Unpack / frame grid — they are not placed in the ROM until framed or split.
 std::optional<model::AssetMeta> importSprite(const std::filesystem::path& projectRoot,
                                              const std::filesystem::path& image, Diagnostics& diags);
 
 // Grid-unpacks an imported sprite sheet into one PNG+.meta per non-empty cell.
 // `sprite` is an asset ID, file stem, or project-relative path. The original
-// sheet is left unchanged. Cell size must be a legal GBA sprite size.
+// sheet is left unchanged. Cell size must be a legal GBA sprite size. New files
+// are written next to the sheet (same folder under assets/).
 std::optional<std::vector<model::AssetMeta>> unpackSpriteSheet(const std::filesystem::path& projectRoot,
                                                                const std::string& sprite, int cellWidth,
                                                                int cellHeight, Diagnostics& diags);
+
+// Deletes an imported sprite (PNG + .meta). Refuses if any SpriteRenderer still
+// points at it. `sprite` is an ID, stem, or project-relative path.
+bool deleteAsset(const std::filesystem::path& projectRoot, const std::string& sprite, Diagnostics& diags);
+
+// Renames the image file stem (keeps folder and asset ID). Scenes keep working
+// because they store the ID, not the path.
+std::optional<model::AssetMeta> renameAsset(const std::filesystem::path& projectRoot, const std::string& sprite,
+                                            const std::string& newStem, Diagnostics& diags);
+
+// Moves a sprite into `folder` under assets/ ("" = assets root). Creates the
+// folder if needed. Asset ID is unchanged.
+std::optional<model::AssetMeta> moveAsset(const std::filesystem::path& projectRoot, const std::string& sprite,
+                                          const std::string& folder, Diagnostics& diags);
+
+// Creates assets/<folder>/ (nested paths allowed: "enemies/boss"). No-op success
+// if it already exists as a directory.
+bool createAssetFolder(const std::filesystem::path& projectRoot, const std::string& folder, Diagnostics& diags);
+
+// Removes an empty folder under assets/. Fails if it still holds files or
+// subfolders.
+bool deleteAssetFolder(const std::filesystem::path& projectRoot, const std::string& folder, Diagnostics& diags);
+
+// Project-relative folder paths under assets/ (including empty ones), sorted.
+// Example: "assets/enemies". The assets root itself is not listed.
+std::vector<std::string> listAssetFolders(const std::filesystem::path& projectRoot);
 
 struct NewSpriteObject {
     std::string name;

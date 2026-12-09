@@ -207,8 +207,8 @@ std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
     return join(blocks, "\n");
 }
 
-// "objects[1].x" or, for a child, "(objects[1].x + objects[0].x)": its screen position.
-std::string screenCoordinate(const ObjectIR& o, const char* axis) {
+// "objects[1].x" or, for a child, "(objects[1].x + objects[0].x)": world position.
+std::string worldCoordinate(const ObjectIR& o, const char* axis) {
     std::string sum = "objects[" + std::to_string(o.index) + "]." + axis;
     if (o.ancestors.empty()) return sum;
     for (int a : o.ancestors) sum += " + objects[" + std::to_string(a) + "]." + axis;
@@ -221,9 +221,10 @@ std::string placeSprites(const SceneIR& scene) {
         if (!o.sprite) continue;
         const std::string obj = "objects[" + std::to_string(o.index) + "]";
         const std::string oam = std::to_string(o.sprite->oamIndex);
-        lines.push_back("    gbe::sprites::set_position(" + oam + ",  // " + quoteName(o.name) + "\n        " +
-                        screenCoordinate(o, "x") + ".to_int(),\n        " + screenCoordinate(o, "y") +
-                        ".to_int());");
+        // Screen = world − camera (fixed-point subtract, then whole pixels).
+        lines.push_back("    gbe::sprites::set_position(" + oam + ",  // " + quoteName(o.name) + "\n        (" +
+                        worldCoordinate(o, "x") + " - gbe::camera::x).to_int(),\n        (" +
+                        worldCoordinate(o, "y") + " - gbe::camera::y).to_int());");
         lines.push_back("    gbe::sprites::set_tile(" + oam + ", " + obj + ".tile_index());");
     }
     if (lines.empty()) return "";

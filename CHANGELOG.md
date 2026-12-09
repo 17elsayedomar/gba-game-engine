@@ -4,6 +4,42 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-09 — M2.3 done (Omar verified Play)
+- Camera follow sample clarified: Landmark is a cyan square (not a second robot).
+
+### 2026-12-08 — M2.3: camera (world − screen)
+- `gbe::camera::{x,y}` (`fixed`); `place_sprites` writes OAM as world − camera.
+- Scene `load()` calls `camera::reset()`. Sample `scroll_camera`: D-pad move + follow;
+  second robot (Landmark) stays on-screen at a world offset so follow is obvious.
+
+### 2026-12-08 — Assets drag-and-drop
+- Drag the Assets selection to a folder (move), onto the Scene (create objects at
+  the drop point), or onto the Inspector (set/add SpriteRenderer on the selection).
+  Sheets that are not yet convertible are skipped with a Console message.
+
+### 2026-12-08 — Assets multi-select + Sheets filter
+- Shift/Ctrl multi-select in Assets: batch Move to Folder and Delete; Add to Scene
+  places each convertible sprite. Unpack/Rename stay one-at-a-time.
+- Filter dropdown: All / Sprites / Sheets (sheets = multi-frame or not a lone GBA
+  sprite yet).
+
+### 2026-12-08 — Import oversized sheets
+- PNGs that are not a GBA sprite size still import (with a warning). Use Unpack or
+  set `frameWidth`/`frameHeight` before placing them in a scene; they stay out of
+  the ROM until then. Assets panel labels them “(sheet — Unpack or set frame size)”.
+
+### 2026-12-08 — Unpack: punch sheet background to transparent
+- If all four corners share the same opaque RGB (typical magenta/black sheets),
+  that color is punched to alpha 0 before grid cut. `detectBackgroundKey` /
+  `applyBackgroundKey` are shared for later auto-unpack.
+
+### 2026-12-08 — Assets: delete, rename, folders
+- Assets panel is a folder tree. Context menu / Delete key: rename, move to folder,
+  delete sprite (refuses if a scene still uses it), new/delete empty folders.
+- Core ops: `deleteAsset`, `renameAsset`, `moveAsset`, `createAssetFolder`,
+  `deleteAssetFolder`, `listAssetFolders`. Unpack writes cells next to the sheet.
+- Import into the selected folder when one is selected.
+
 ### 2026-12-07 — M2.2: samples/anim_sprite
 - Two-frame `walk.png` sheet + `FrameCycle` script (`hold` frames between flips).
 - Golden codegen test; emulator checks OAM tile 0↔4 and identical repeat runs.

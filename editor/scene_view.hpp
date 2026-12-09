@@ -6,6 +6,7 @@
 //
 // Mouse:  left drag = move an object      wheel = zoom (whole steps)
 //         middle drag = pan               Hand tool on = left drag pans
+// Drop:   Assets sprites create objects at the drop point (sheets are skipped)
 // Units:  the QGraphicsScene uses GBA pixels, so item positions are exactly the
 //         positions stored in the scene file.
 // =============================================================================
@@ -19,6 +20,7 @@ class EditorState;
 class QGraphicsPixmapItem;
 class QGraphicsRectItem;
 class QGraphicsSimpleTextItem;
+class QMimeData;
 
 class SceneView : public QGraphicsView {
     Q_OBJECT
@@ -40,6 +42,10 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void drawForeground(QPainter* painter, const QRectF& rect) override;
 
 private:
@@ -53,6 +59,8 @@ private:
     void applyZoom();
     std::string objectAt(const QPointF& scenePos) const;
     QPoint toGba(const QPointF& viewPos) const;
+    // Places convertible sprites from an Assets drag at a view-local position.
+    bool placeDroppedAssets(const QMimeData* mime, const QPointF& viewPos);
 
     EditorState* state_;
     QGraphicsScene* canvas_;

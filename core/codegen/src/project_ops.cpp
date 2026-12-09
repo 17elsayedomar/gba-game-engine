@@ -1,5 +1,6 @@
 #include "gbe/codegen/project_ops.hpp"
 
+#include <algorithm>
 #include <cctype>
 
 #include "gbe/assets/png_write.hpp"
@@ -45,6 +46,95 @@ bool write(const fs::path& path, const std::string& content, Diagnostics& diags,
     std::string error;
     if (writeFileIfChanged(path, content, error) == WriteOutcome::Failed) {
         diags.error(relativeGenericPath(path, root), error);
+        return false;
+    }
+    return true;
+}
+
+bool isValidAssetStem(const std::string& name) {
+    if (name.empty() || name.size() > 64) return false;
+    for (char c : name) {
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-')) return false;
+    }
+    return true;
+}
+
+// Folder relative to assets/ ("" = root). No leading/trailing '/', no "..".
+bool isValidAssetSubfolder(const std::string& folder) {
+    if (folder.empty()) return true;
+    if (folder.front() == '/' || folder.back() == '/') return false;
+    size_t start = 0;
+    while (start <= folder.size()) {
+        size_t end = folder.find('/', start);
+        if (end == std::string::npos) end = folder.size();
+        std::string part = folder.substr(start, end - start);
+        if (part.empty() || part == "." || part == ".." || !isValidAssetStem(part)) return false;
+        if (end == folder.size()) break;
+        start = end + 1;
+    }
+    return true;
+}
+
+const model::AssetMeta* findAssetRef(const model::Project& project, const std::string& sprite,
+                                     Diagnostics& diags) {
+    std::vector<const model::AssetMeta*> candidates;
+    for (const model::AssetMeta& asset : project.assets) {
+        bool match = asset.id == sprite || asset.path == sprite ||
+                     fs::path(asset.path).stem().generic_string() == sprite;
+        if (match) candidates.push_back(&asset);
+    }
+    if (candidates.size() != 1) {
+        diags.error(project.projectFile,
+                    candidates.empty() ? "no imported sprite \"" + sprite + "\""
+                                       : "\"" + sprite + "\" matches several sprites; use its path or ID");
+        return nullptr;
+    }
+    return candidates[0];
+}
+
+// Objects that still use this asset ID (for a clear delete error).
+std::vector<std::string> assetUsers(const model::Project& project, const std::string& assetId) {
+    std::vector<std::string> users;
+    for (const model::Scene& scene : project.scenes) {
+        for (const model::GameObject& object : scene.objects) {
+            for (const model::Component& c : object.components) {
+                if (c.type != "SpriteRenderer") continue;
+                auto sprite = c.fields.find("sprite");
+                if (sprite != c.fields.end() && sprite->is_string() && sprite->get<std::string>() == assetId) {
+                    users.push_back(object.name + " in " + scene.name);
+                }
+            }
+        }
+    }
+    return users;
+}
+
+bool renameFiles(const fs::path& fromPng, const fs::path& toPng, Diagnostics& diags, const fs::path& root) {
+    std::error_code ec;
+    fs::path fromMeta = fromPng;
+    fromMeta += ".meta";
+    fs::path toMeta = toPng;
+    toMeta += ".meta";
+    if (fs::exists(toPng, ec) || fs::exists(toMeta, ec)) {
+        diags.error(relativeGenericPath(toPng, root), "already exists");
+        return false;
+    }
+    fs::create_directories(toPng.parent_path(), ec);
+    if (ec) {
+        diags.error(relativeGenericPath(toPng.parent_path(), root), "could not create folder: " + ec.message());
+        return false;
+    }
+    fs::rename(fromPng, toPng, ec);
+    if (ec) {
+        diags.error(relativeGenericPath(fromPng, root), "could not move/rename: " + ec.message());
+        return false;
+    }
+    fs::rename(fromMeta, toMeta, ec);
+    if (ec) {
+        // Best effort: put the PNG back so the project is not half-broken.
+        std::error_code undo;
+        fs::rename(toPng, fromPng, undo);
+        diags.error(relativeGenericPath(fromMeta, root), "could not move/rename .meta: " + ec.message());
         return false;
     }
     return true;
@@ -139,8 +229,18 @@ std::optional<model::AssetMeta> importSprite(const fs::path& projectRoot, const 
         diags.error(display, "file not found");
         return std::nullopt;
     }
-    // Check the image converts before changing anything.
-    if (!assets::convertSpriteFile(image, display, diags)) return std::nullopt;
+    // Legal GBA sizes must convert (colors, etc.). Oversized sheets may still be
+    // imported for Unpack / frameWidth+frameHeight — they stay out of the ROM
+    // until a scene uses a convertible form.
+    auto loaded = assets::loadPng(image, display, diags);
+    if (!loaded) return std::nullopt;
+    if (assets::objSizeFor(loaded->width, loaded->height)) {
+        if (!assets::convertSprite4bpp(*loaded, display, diags)) return std::nullopt;
+    } else {
+        diags.warning(display, std::to_string(loaded->width) + "x" + std::to_string(loaded->height) +
+                                   " is not a GBA sprite size; imported as a sheet. Unpack it or set "
+                                   "frameWidth/frameHeight in its .meta before placing it in a scene.");
+    }
 
     const fs::path destination = isInside(image, assetsFolder) ? image : assetsFolder / image.filename();
     const std::string rel = relativeGenericPath(destination, project->root);
@@ -179,29 +279,19 @@ std::optional<std::vector<model::AssetMeta>> unpackSpriteSheet(const fs::path& p
                                                                int cellWidth, int cellHeight, Diagnostics& diags) {
     auto project = model::loadProject(projectRoot, diags);
     if (!project) return std::nullopt;
-
-    std::vector<const model::AssetMeta*> candidates;
-    for (const model::AssetMeta& asset : project->assets) {
-        bool match = asset.id == sprite || asset.path == sprite ||
-                     fs::path(asset.path).stem().generic_string() == sprite;
-        if (match) candidates.push_back(&asset);
-    }
-    if (candidates.size() != 1) {
-        diags.error(project->projectFile,
-                    candidates.empty() ? "no imported sprite \"" + sprite + "\""
-                                       : "\"" + sprite + "\" matches several sprites; use its path or ID");
-        return std::nullopt;
-    }
-    const model::AssetMeta& source = *candidates[0];
+    const model::AssetMeta* sourcePtr = findAssetRef(*project, sprite, diags);
+    if (!sourcePtr) return std::nullopt;
+    const model::AssetMeta& source = *sourcePtr;
     const std::string display = source.path;
     auto image = assets::loadPng(project->root / source.path, display, diags);
     if (!image) return std::nullopt;
     auto cells = assets::unpackGrid(*image, cellWidth, cellHeight, display, diags);
     if (!cells) return std::nullopt;
 
-    // Check conversion and destinations before writing anything.
+    // Check conversion and destinations before writing anything. Cells land next
+    // to the sheet so a folder of sheets stays tidy.
     const std::string stem = fs::path(source.path).stem().generic_string();
-    const fs::path assetsFolder = project->root / "assets";
+    const fs::path outFolder = (project->root / source.path).parent_path();
     std::vector<fs::path> destinations;
     destinations.reserve(cells->size());
     for (const assets::UnpackedCell& cell : *cells) {
@@ -210,7 +300,7 @@ std::optional<std::vector<model::AssetMeta>> unpackSpriteSheet(const fs::path& p
             std::to_string(cell.row) + ")";
         if (!assets::convertSprite4bpp(cell.image, cellWhere, diags)) return std::nullopt;
 
-        const fs::path png = assetsFolder / (stem + "_" + std::to_string(cell.index) + ".png");
+        const fs::path png = outFolder / (stem + "_" + std::to_string(cell.index) + ".png");
         fs::path metaPath = png;
         metaPath += ".meta";
         const std::string rel = relativeGenericPath(png, project->root);
@@ -243,6 +333,150 @@ std::optional<std::vector<model::AssetMeta>> unpackSpriteSheet(const fs::path& p
         created.push_back(std::move(meta));
     }
     return created;
+}
+
+bool deleteAsset(const fs::path& projectRoot, const std::string& sprite, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return false;
+    const model::AssetMeta* asset = findAssetRef(*project, sprite, diags);
+    if (!asset) return false;
+
+    std::vector<std::string> users = assetUsers(*project, asset->id);
+    if (!users.empty()) {
+        std::string list = users[0];
+        for (size_t i = 1; i < users.size() && i < 4; ++i) list += ", " + users[i];
+        if (users.size() > 4) list += ", …";
+        diags.error(asset->path, "still used by " + list + "; remove it from the scene first");
+        return false;
+    }
+
+    std::error_code ec;
+    const fs::path png = project->root / asset->path;
+    fs::path meta = png;
+    meta += ".meta";
+    fs::remove(png, ec);
+    if (ec) {
+        diags.error(asset->path, "could not delete: " + ec.message());
+        return false;
+    }
+    fs::remove(meta, ec);
+    if (ec) {
+        diags.error(relativeGenericPath(meta, project->root), "could not delete: " + ec.message());
+        return false;
+    }
+    return true;
+}
+
+std::optional<model::AssetMeta> renameAsset(const fs::path& projectRoot, const std::string& sprite,
+                                            const std::string& newStem, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return std::nullopt;
+    const model::AssetMeta* asset = findAssetRef(*project, sprite, diags);
+    if (!asset) return std::nullopt;
+    if (!isValidAssetStem(newStem)) {
+        diags.error(asset->path, "new name \"" + newStem +
+                                     "\" must be 1-64 characters: letters, digits, _ and - only");
+        return std::nullopt;
+    }
+    if (fs::path(asset->path).stem().generic_string() == newStem) {
+        return *asset;  // already that name
+    }
+
+    const fs::path fromPng = project->root / asset->path;
+    const fs::path toPng = fromPng.parent_path() / (newStem + ".png");
+    if (!renameFiles(fromPng, toPng, diags, project->root)) return std::nullopt;
+
+    model::AssetMeta updated = *asset;
+    updated.path = relativeGenericPath(toPng, project->root);
+    return updated;
+}
+
+std::optional<model::AssetMeta> moveAsset(const fs::path& projectRoot, const std::string& sprite,
+                                          const std::string& folder, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return std::nullopt;
+    const model::AssetMeta* asset = findAssetRef(*project, sprite, diags);
+    if (!asset) return std::nullopt;
+    if (!isValidAssetSubfolder(folder)) {
+        diags.error(asset->path, "folder \"" + folder +
+                                     "\" must be under assets/ with letter/digit/_/- segments (no ..)");
+        return std::nullopt;
+    }
+
+    const fs::path fromPng = project->root / asset->path;
+    const fs::path destDir = folder.empty() ? project->root / "assets" : project->root / "assets" / folder;
+    const fs::path toPng = destDir / fromPng.filename();
+    if (fs::absolute(fromPng).lexically_normal() == fs::absolute(toPng).lexically_normal()) {
+        return *asset;  // already there
+    }
+    if (!renameFiles(fromPng, toPng, diags, project->root)) return std::nullopt;
+
+    model::AssetMeta updated = *asset;
+    updated.path = relativeGenericPath(toPng, project->root);
+    return updated;
+}
+
+bool createAssetFolder(const fs::path& projectRoot, const std::string& folder, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return false;
+    if (folder.empty() || !isValidAssetSubfolder(folder)) {
+        diags.error(project->projectFile, "folder \"" + folder +
+                                              "\" must be under assets/ with letter/digit/_/- segments (no ..)");
+        return false;
+    }
+    std::error_code ec;
+    const fs::path path = project->root / "assets" / folder;
+    if (fs::exists(path, ec)) {
+        if (fs::is_directory(path, ec)) return true;
+        diags.error(relativeGenericPath(path, project->root), "exists and is not a folder");
+        return false;
+    }
+    fs::create_directories(path, ec);
+    if (ec) {
+        diags.error(relativeGenericPath(path, project->root), "could not create folder: " + ec.message());
+        return false;
+    }
+    return true;
+}
+
+bool deleteAssetFolder(const fs::path& projectRoot, const std::string& folder, Diagnostics& diags) {
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return false;
+    if (folder.empty() || !isValidAssetSubfolder(folder)) {
+        diags.error(project->projectFile, "folder \"" + folder + "\" is not a valid assets/ subfolder");
+        return false;
+    }
+    std::error_code ec;
+    const fs::path path = project->root / "assets" / folder;
+    const std::string rel = relativeGenericPath(path, project->root);
+    if (!fs::is_directory(path, ec)) {
+        diags.error(rel, "is not a folder");
+        return false;
+    }
+    if (!fs::is_empty(path, ec)) {
+        diags.error(rel, "is not empty; move or delete its contents first");
+        return false;
+    }
+    fs::remove(path, ec);
+    if (ec) {
+        diags.error(rel, "could not delete: " + ec.message());
+        return false;
+    }
+    return true;
+}
+
+std::vector<std::string> listAssetFolders(const fs::path& projectRoot) {
+    std::vector<std::string> folders;
+    std::error_code ec;
+    const fs::path assets = fs::absolute(projectRoot, ec) / "assets";
+    if (!fs::is_directory(assets, ec)) return folders;
+    for (auto it = fs::recursive_directory_iterator(assets, ec); !ec && it != fs::recursive_directory_iterator();
+         it.increment(ec)) {
+        if (!it->is_directory(ec)) continue;
+        folders.push_back(relativeGenericPath(it->path(), fs::absolute(projectRoot, ec)));
+    }
+    std::sort(folders.begin(), folders.end());
+    return folders;
 }
 
 bool addSpriteObject(const fs::path& projectRoot, const NewSpriteObject& request, Diagnostics& diags) {

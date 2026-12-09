@@ -1,0 +1,7 @@
+{
+  "format": "gbe.project",
+  "formatVersion": 1,
+  "name": "scroll_camera",
+  "romTitle": "SCROLL_CAMER",
+  "startScene": "scn_9d516515f3e095d1"
+}

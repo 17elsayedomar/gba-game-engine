@@ -8,6 +8,7 @@
 
 #include "gen_assets.hpp"
 
+#include "gbe/camera.hpp"
 #include "gbe/core.hpp"
 #include "gbe/object.hpp"
 #include "gbe/sprites.hpp"
@@ -33,19 +34,23 @@ gbe::Object objects[1];
 // its own copy, with its own values.
 FrameCycle player_frame_cycle;
 
-// Puts every sprite where its object is, in whole pixels (rounded down), and
-// shows its current frame (self.frame / self.set_frame). A child's position is
-// relative to its parent, so the parents' positions are added.
+// Puts every sprite on screen as world position minus gbe::camera (whole
+// pixels), and shows its current frame (self.frame / self.set_frame). A child's
+// position is relative to its parent, so the parents' positions are added
+// first.
 void place_sprites() {
     gbe::sprites::set_position(0,  // "Player"
-        objects[0].x.to_int(),
-        objects[0].y.to_int());
+        (objects[0].x - gbe::camera::x).to_int(),
+        (objects[0].y - gbe::camera::y).to_int());
     gbe::sprites::set_tile(0, objects[0].tile_index());
 }
 
 }  // namespace
 
 void load() {
+    // Camera at (0, 0): the screen's top-left looks at the world origin.
+    gbe::camera::reset();
+
     // Scene setting "backgroundColor" #203060 = GBA color (4, 6, 12).
     gbe::set_backdrop_color(gbe::rgb15(4, 6, 12));
 

@@ -95,8 +95,8 @@ basic camera, AABB collision, sample scripts, independent source export.
 
 Split into small milestones like Phase 1. Plan one milestone in detail before starting it.
 - **M2.1** ✅ buttons, movement and the first user script;
-- **M2.2** simple animation (multi-frame sheets) + grid spritesheet unpack (below);
-- **M2.3** camera and a world larger than the screen;
+- **M2.2** ✅ simple animation (multi-frame sheets) + grid spritesheet unpack;
+- **M2.3** ✅ camera and a world larger than the screen;
 - **M2.4** box collision (AABB) between objects;
 - **M2.5** exporting a project as plain source code that builds without the engine
   installed, plus sample scripts.
@@ -183,10 +183,11 @@ void PlayerController::update(gbe::Object& self) {
   `move_sprite` passes: 3 frames of Right → x 104; 30 frames → x 145; two runs identical.
   Writing the hardware register is ignored by mGBA, so the engine has no test code.
 
-### M2.2 — Simple animation + grid spritesheet unpack  🟨 (confirmed by Omar 2026-12-06)
-**Progress (2026-12-07):** sheets, Inspector/viewport Frame, runtime frame, grid unpack,
-and `samples/anim_sprite` (golden + emulator OAM tile flip) done. Remaining: Omar
-hand-test (Play animation + Unpack in the editor).
+### M2.2 — Simple animation + grid spritesheet unpack  ✅ (2026-12-08; Omar hand-test)
+**Result:** Sheets + Frame + runtime `set_frame` + grid unpack + `anim_sprite` (golden +
+emulator OAM tile flip). Omar verified Play animation, unpack, any-size sheet import,
+asset folders/rename/delete, multi-select, and drag to folder/Scene/Inspector. Post-milestone
+polish (key-color punch, Sheets filter) shipped with it.
 **Decision:** Inspector rejects out-of-range Frame (does not clamp); changing Sprite
 resets Frame to 0 when the old index no longer fits. At runtime, `set_frame` and
 `tile_index()` clamp so scripts never point at random VRAM tiles.
@@ -233,6 +234,51 @@ here; later milestones may be larger when Omar asks to speed up.
 
 **Not in M2.2:** object links, sprite asset refs in scripts, animation *clips*
 (fps / ping-pong as a built-in), connected-region unpack, camera, collision.
+
+### M2.3 — Camera and a world larger than the screen  ✅ (2026-12-09; Omar Play)
+**Result:** `gbe::camera`, `place_sprites` = world − camera, `samples/scroll_camera`
+(CameraFollow + distinct Landmark). Unit + emulator PASS; Omar verified Play.
+**Goal.** Objects can live outside the 240×160 screen. A **camera** (scroll offset)
+chooses which part of the world is shown. Scripts can move the camera (follow the
+player, or pan with buttons). Play in mGBA matches that scroll.
+
+**Idea (beginner).** The GBA only draws a 240×160 window. Object `x`/`y` stay **world**
+positions (where things really are). The camera is “where the window is looking.”
+Each frame, OAM gets `screen = world − camera`. Same as sliding a paper under a
+fixed cardboard cutout.
+
+**Parts:**
+- *Runtime:*
+  - `gbe::camera` (or fields on a small module): `x`, `y` as `gbe::fixed` (D-016).
+  - `place_sprites` / sprite commit: OAM X/Y = object world position minus camera
+    (integer pixels after fixed→int). Sprites fully off-screen are hidden (or left to
+    hardware clip — pick one and document).
+  - Scripts can read/write camera (e.g. `gbe::camera::x = self.x - 120`).
+  - Loop order stays: input → scripts → … → sprites (camera applied when writing OAM).
+- *Core / generate:* no scene “camera object” required for M2.3 — camera is runtime
+  state. Optional later: a Camera component. Generated comments explain world vs screen.
+- *Editor:* viewport already has a canvas larger than the GBA screen (M1.3). M2.3 does
+  **not** add a separate camera gizmo unless it stays tiny; Play is the acceptance.
+  Document that object positions in the Inspector are world pixels.
+- *Sample:* e.g. `samples/scroll_camera` — player moves with D-pad; camera follows
+  (or a second script pans). World markers or extra sprites off the starting screen
+  so scrolling is obvious.
+- *Tests:* unit test for screen = world − camera; emulator: after N frames of movement,
+  OAM positions match expected scrolled values; two runs identical.
+
+**Accept (draft):**
+1. With camera at (0,0), behavior matches M2.2 (no regression on `move_sprite` /
+   `anim_sprite` OAM when camera is unset/zero).
+2. Setting camera to (40, 20) moves every sprite 40 left / 20 up on screen; world
+   positions in RAM unchanged.
+3. Sample + emulator: camera follows (or pans); OAM reflects scroll; deterministic.
+4. Manual (Omar): Play sample; walk/pan so sprites enter from off-screen; Inspector
+   still shows world coordinates.
+
+**Not in M2.3:** parallax backgrounds, multiple cameras, camera shake helpers,
+tilemaps, collision, locking camera to bounds (script may clamp itself).
+
+**Editor backlog (not M2.3):** Assets Ctrl+wheel icon size; folder icons in the tree.
 
 ## Phase 3 — Graphics and level tools ⬜
 Connected-region spritesheet detection with manual correction (grid unpack moved up

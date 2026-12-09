@@ -6,6 +6,7 @@
 // The fields are only re-created when the selection or the list of components
 // changes. Otherwise (for example during a drag in the viewport) just their
 // values are updated, so a field the user is typing in keeps its focus.
+// Drop an Assets sprite here to set (or add) SpriteRenderer on the selection.
 // =============================================================================
 
 #include <QWidget>
@@ -21,13 +22,25 @@ class QSpinBox;
 class QComboBox;
 class QCheckBox;
 class QVBoxLayout;
+class QDragEnterEvent;
+class QDragMoveEvent;
+class QDropEvent;
 
 class InspectorPanel : public QWidget {
     Q_OBJECT
 public:
     explicit InspectorPanel(EditorState* state, QWidget* parent = nullptr);
 
+protected:
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
+    bool acceptAssetDrag(QDragEnterEvent* event) const;
+    bool acceptAssetDrag(QDragMoveEvent* event) const;
+    void applyDroppedAssets(QDropEvent* event);
     void refresh();
     void rebuild();
     void updateValues();

@@ -11,6 +11,39 @@ bool cellIsEmpty(const Image& cell) {
     return true;
 }
 
+std::optional<BackgroundKey> detectBackgroundKey(const Image& image) {
+    if (image.width <= 0 || image.height <= 0) return std::nullopt;
+    const size_t need = static_cast<size_t>(image.width) * static_cast<size_t>(image.height) * 4;
+    if (image.rgba.size() < need) return std::nullopt;
+
+    auto at = [&](int x, int y) -> const std::uint8_t* {
+        return &image.rgba[(static_cast<size_t>(y) * static_cast<size_t>(image.width) + static_cast<size_t>(x)) * 4];
+    };
+    const std::uint8_t* corners[4] = {
+        at(0, 0),
+        at(image.width - 1, 0),
+        at(0, image.height - 1),
+        at(image.width - 1, image.height - 1),
+    };
+    for (const std::uint8_t* c : corners) {
+        if (c[3] < 128) return std::nullopt;
+    }
+    for (int i = 1; i < 4; ++i) {
+        if (corners[i][0] != corners[0][0] || corners[i][1] != corners[0][1] || corners[i][2] != corners[0][2]) {
+            return std::nullopt;
+        }
+    }
+    return BackgroundKey{corners[0][0], corners[0][1], corners[0][2]};
+}
+
+void applyBackgroundKey(Image& image, BackgroundKey key) {
+    for (size_t i = 0; i + 3 < image.rgba.size(); i += 4) {
+        if (image.rgba[i] == key.r && image.rgba[i + 1] == key.g && image.rgba[i + 2] == key.b) {
+            image.rgba[i + 3] = 0;
+        }
+    }
+}
+
 std::optional<std::vector<UnpackedCell>> unpackGrid(const Image& image, int cellWidth, int cellHeight,
                                                     const std::string& displayPath, Diagnostics& diags) {
     if (cellWidth <= 0 || cellHeight <= 0) {
@@ -30,8 +63,13 @@ std::optional<std::vector<UnpackedCell>> unpackGrid(const Image& image, int cell
         return std::nullopt;
     }
 
-    const int columns = image.width / cellWidth;
-    const int rows = image.height / cellHeight;
+    // Punch the sheet background (corner color) so solid-magenta/black sheets
+    // unpack like alpha sheets. Auto-unpack later should call the same helpers.
+    Image keyed = image;
+    if (auto key = detectBackgroundKey(keyed)) applyBackgroundKey(keyed, *key);
+
+    const int columns = keyed.width / cellWidth;
+    const int rows = keyed.height / cellHeight;
     std::vector<UnpackedCell> cells;
     cells.reserve(static_cast<size_t>(columns * rows));
     int index = 0;
@@ -45,11 +83,11 @@ std::optional<std::vector<UnpackedCell>> unpackGrid(const Image& image, int cell
             cell.image.height = cellHeight;
             cell.image.rgba.resize(static_cast<size_t>(cellWidth) * static_cast<size_t>(cellHeight) * 4);
             for (int y = 0; y < cellHeight; ++y) {
-                const size_t src = (static_cast<size_t>(row * cellHeight + y) * static_cast<size_t>(image.width) +
+                const size_t src = (static_cast<size_t>(row * cellHeight + y) * static_cast<size_t>(keyed.width) +
                                     static_cast<size_t>(column * cellWidth)) *
                                    4;
                 const size_t dst = static_cast<size_t>(y) * static_cast<size_t>(cellWidth) * 4;
-                std::copy_n(image.rgba.begin() + static_cast<std::ptrdiff_t>(src),
+                std::copy_n(keyed.rgba.begin() + static_cast<std::ptrdiff_t>(src),
                             static_cast<size_t>(cellWidth) * 4, cell.image.rgba.begin() + static_cast<std::ptrdiff_t>(dst));
             }
             if (cellIsEmpty(cell.image)) continue;

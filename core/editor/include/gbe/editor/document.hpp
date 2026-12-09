@@ -133,6 +133,15 @@ public:
     // Grid-unpacks an imported sheet into individual sprites (not undoable).
     std::optional<std::vector<model::AssetMeta>> unpackSprite(const std::string& assetId, int cellWidth,
                                                               int cellHeight, Diagnostics& diags);
+    // Asset file ops (disk + in-memory list). Not undoable. Scenes keep working
+    // across rename/move because they store the asset ID.
+    bool deleteAsset(const std::string& assetId, Diagnostics& diags);
+    std::optional<model::AssetMeta> renameAsset(const std::string& assetId, const std::string& newStem,
+                                                Diagnostics& diags);
+    std::optional<model::AssetMeta> moveAsset(const std::string& assetId, const std::string& folder,
+                                              Diagnostics& diags);
+    bool createAssetFolder(const std::string& folder, Diagnostics& diags);
+    bool deleteAssetFolder(const std::string& folder, Diagnostics& diags);
     // Asset display name: the image's file name without extension ("robot").
     static std::string assetName(const model::AssetMeta& asset);
 

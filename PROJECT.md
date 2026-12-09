@@ -30,9 +30,9 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 
 | Item | Value |
 |---|---|
-| Phase | **Phase 2 — Interaction and scripts** (M2.1 ✅; M2.2 next) |
-| Milestone | M2.2 🟨 simple animation + grid spritesheet unpack (confirmed 2026-12-06) |
-| State | M2.2 ready for Omar hand-test: `samples/anim_sprite` + unpack/Frame/runtime in. Verify Play + Unpack — `docs/ROADMAP.md` |
+| Phase | **Phase 2 — Interaction and scripts** (M2.1–M2.3 ✅; M2.4 next) |
+| Milestone | M2.4 ⬜ box collision (AABB) between objects |
+| State | M2.3 closed (Omar Play). Next: plan M2.4 with Omar |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -110,11 +110,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. Omar: M2.2 hand-test — Play `samples/anim_sprite`, then Unpack a sheet
-   (`docs/TESTING.md` "M2.2 animation + unpack by hand").
-2. After that: mark M2.2 ✅ and plan the next Phase 2 slice with Omar.
-3. Later editor items: deleting assets, dropping an asset on the Hierarchy, colliders in
-   the viewport.
+1. Plan M2.4 (AABB collision) with Omar — `docs/ROADMAP.md`.
+2. Later backlog: Assets Ctrl+wheel thumb size; folder icons; Phase 3 auto-unpack;
+   drop on Hierarchy; colliders in the viewport.
 
 ## Known limitations / risks (top items)
 
@@ -227,3 +225,8 @@ Omar hand-test of Play + Unpack still open. Details: `docs/TESTING.md`.
   `sprites::set_tile`, generated `place_sprites` applies both. Goldens updated.
   Grid unpack: Assets “Unpack…”, `gbe unpack`. Sample `anim_sprite` + emulator
   OAM tile flip. Ready for Omar: Play anim_sprite; Unpack a sheet in the editor.
+- **2026-12-08** — Omar polish (3→1→2): Assets folder tree (rename/move/delete);
+  unpack punches shared corner background; oversized PNGs import as sheets for
+  Unpack. Then multi-select + Sheets filter + drag to folder/Scene/Inspector.
+  Omar verified; M2.2 ✅. Backlog noted: Ctrl+wheel asset thumbs, folder icons.
+  M2.3 camera + `scroll_camera`; Omar Play verified; M2.3 ✅.

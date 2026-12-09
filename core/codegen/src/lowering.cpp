@@ -127,9 +127,10 @@ public:
                 const assets::ConvertedSprite& data = ir_.assets[static_cast<size_t>(asset)].data;
                 bool offScreen = o.x >= 240 || o.y >= 160 || o.x + data.width <= 0 || o.y + data.height <= 0;
                 if (offScreen) {
+                    // World coordinates — a camera (M2.3) can still bring this into view.
                     diags_.warning(scene_.path, "object \"" + object.name + "\" at (" + std::to_string(o.x) + ", " +
                                                     std::to_string(o.y) +
-                                                    ") is completely outside the 240x160 screen");
+                                                    ") starts outside the 240x160 view (camera may still show it)");
                 }
             }
             out.objects.push_back(std::move(o));
