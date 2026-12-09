@@ -68,6 +68,7 @@ private:
     QSpinBox* colOy_ = nullptr;
     QCheckBox* colSolid_ = nullptr;
     QCheckBox* colStatic_ = nullptr;
+    QComboBox* sceneTilemap_ = nullptr;
 
     // Value fields of Script components; kept up to date by updateValues().
     enum class ValueKind { Fixed, Int, Bool };

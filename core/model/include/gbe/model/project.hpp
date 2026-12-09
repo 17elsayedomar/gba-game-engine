@@ -48,6 +48,8 @@ struct Scene {
     std::string profile = "tiled2d";  // rendering profile (D-014)
     int videoMode = 0;
     std::string backgroundColor = "#000000";  // "#RRGGBB"
+    // Optional imported PNG (asset ID) drawn as Mode 0 BG0 tilemap behind sprites (M3.1).
+    std::optional<std::string> backgroundTilemap;
     std::vector<GameObject> objects;          // in hierarchy order
 
     std::string path;  // project-relative file path; not stored in the file

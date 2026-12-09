@@ -63,13 +63,14 @@ python tests\integration\test_pipeline.py             # CLI end to end + emulato
 python tests\integration\test_pipeline.py --update    # rewrite reference PNGs (inspect them!)
 ```
 
-### Golden files (M1.2 / M2.1 / M2.2 / M2.3 / M2.4)
+### Golden files (M1.2 / M2.1 / M2.2 / M2.3 / M2.4 / M3.1)
 `samples/hello_sprite/generated/`, `samples/move_sprite/generated/`,
-`samples/anim_sprite/generated/`, `samples/scroll_camera/generated/`, and
-`samples/bump_walls/generated/` are golden outputs: unit tests regenerate each
-sample in a temporary copy and compare every file byte for byte. After an
-intentional generator or template change, run `gbe generate` on each sample,
-review the diffs in Git, and commit them together with the change.
+`samples/anim_sprite/generated/`, `samples/scroll_camera/generated/`,
+`samples/bump_walls/generated/`, and `samples/tile_bg/generated/` are golden
+outputs: unit tests regenerate each sample in a temporary copy and compare every
+file byte for byte. After an intentional generator or template change, run
+`gbe generate` on each sample, review the diffs in Git, and commit them together
+with the change.
 
 ### Emulator test method (chosen at M1.1)
 mGBA 0.10.3 has no command-line scripting, but `mGBA.exe -g` starts a GDB server on
@@ -278,8 +279,19 @@ the scene's backdrop.
 | 2026-12-09 | **M2.4** AABB + `bump_walls` (player stops at x=84 vs wall at 100) | `gbe_tests` 76/76; full `test_pipeline.py` incl. bump_walls PASS | **Automatically tested**, **Emulator verified** |
 | 2026-12-09 | **M2.4** Play by hand (Omar): walls block; Inspector width edit bumps earlier | Works as described | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-12-09 | **M2.5** `gbe export` + make in export folder; ROM OAM matches move_sprite | `gbe_tests` 77/77; full pipeline incl. export_source PASS | **Automatically tested**, **Emulator verified** |
+| 2026-12-09 | **M3.1** tilemap editor + generate + `tile_bg` ROM; unit goldens | `gbe_tests` 80/80; editor screenshot shows checkerboard BG + robot; `make` builds `tile_bg.gba` | **Automatically tested**; editor UI **Manually tested** (assistant screenshot); Omar Play pending |
+| 2026-12-09 | **M3.1** Play by hand (Omar): checkerboard BG + robot; after priority fix both visible | Works as described | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-12-09 | **M2.5** by hand (Omar): export source, build in Programmer's Notepad, ROM runs | Works as described | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
+
+
+
+- **M3.1 tilemap in the editor** (acceptance; start `build\host\bin\Release\gbe_editor.exe`):
+  1. File > Open Project → `samples\tile_bg` (or pass that folder on the command line).
+  2. Scene View: red/blue checkerboard fills the 240×160 screen; robot sits on top.
+  3. Click empty space so nothing is selected → Inspector shows Scene → Background tilemap = `bg_checker`.
+  4. Set Background tilemap to (none) → checkerboard disappears (flat backdrop color); Ctrl+Z restores it.
+  5. F5 (Play) → mGBA shows the same checkerboard behind the robot.
 
 ## Known limitations
 - No automatic UI tests: prototype UIs and the M1.3 editor are checked by screenshots and

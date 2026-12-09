@@ -4,6 +4,16 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-09 — M3.1 background tilemap done (Omar verified Play)
+- Runtime `gbe/bg.hpp`: load BG palette/tiles/map, `setup_bg0`; `VideoConfig::bg0`.
+- Host tilemap converter (PNG → unique 8×8 4bpp tiles + 32×32 map) + editor rasterize.
+- Scene field `backgroundTilemap`; generate emits BG data/load and links the `bg` module.
+- Editor: Inspector Scene → Background tilemap (empty selection); Scene View draws BG
+  behind sprites. Sample `samples/tile_bg` is an openable `.gbeproj`.
+- Fix: BG0CNT priority 3 so wallpaper sits behind sprites (priority 1). Without that,
+  Play showed only the checkerboard and hid the robot.
+- Omar verified: Scene View + Play show checkerboard behind the robot.
+
 ### 2026-12-09 — M2.5 done (Omar exported + Programmer's Notepad build)
 - `gbe export <project> <folder>` and File → Export Source… copy scripts, generated/,
   a local `runtime/`, Makefile (`GBE_RUNTIME ?= runtime`), README, licenses.

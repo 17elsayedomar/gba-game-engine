@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "gbe/assets/sprite_converter.hpp"
+#include "gbe/assets/tilemap_converter.hpp"
 #include "gbe/codegen/generate.hpp"
 #include "gbe/common/diagnostics.hpp"
 #include "gbe/model/project.hpp"
@@ -94,6 +95,8 @@ public:
     // message on `diags`. Changing "sprite" clamps "frame" down if it no longer fits.
     bool setComponentField(const std::string& objectId, const std::string& componentId, const std::string& key,
                            const nlohmann::json& value, int session, Diagnostics& diags);
+    // Scene background tilemap (M3.1): asset ID of an imported PNG, or "" to clear.
+    bool setBackgroundTilemap(const std::string& assetId, Diagnostics& diags);
 
     // --- Scripts (D-017). Scripts are read from scripts/ each time they are asked for. ---
     std::vector<scripts::ScriptInfo> availableScripts(Diagnostics& diags) const;
@@ -149,6 +152,9 @@ public:
     // The sprite as the GBA will show it (colors already reduced to 15 bits),
     // or nullptr if the image cannot be converted. Cached.
     const assets::ConvertedSprite* sprite(const std::string& assetId) const;
+    // Mode 0 BG tilemap conversion of an imported PNG, or nullptr if it cannot
+    // be used as a tilemap (wrong size / too many colors / too many unique tiles).
+    const assets::ConvertedTilemap* tilemap(const std::string& assetId) const;
 
     // --- Build ---
     std::optional<ResourceUsage> resources(Diagnostics& diags) const;
@@ -182,6 +188,7 @@ private:
     int revision_ = 0;
     std::string savedText_;  // the scene file as last loaded or saved
     mutable std::map<std::string, std::optional<assets::ConvertedSprite>> spriteCache_;
+    mutable std::map<std::string, std::optional<assets::ConvertedTilemap>> tilemapCache_;
 };
 
 }  // namespace gbe::editor

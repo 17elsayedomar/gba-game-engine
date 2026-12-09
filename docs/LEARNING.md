@@ -471,3 +471,31 @@ objects; parented colliders come later).
 
 **Where.** `runtime/include/gbe/collision.hpp`; `BoxCollider` in lowering + Inspector;
 generated `resolve_solids` call in `core/codegen/src/emit.cpp`.
+
+---
+
+## 9. Background vs sprite priority (who is in front?)
+
+**Problem.** You turn on a tilemap background and suddenly your sprite vanishes in
+Play, even though the editor still shows it.
+
+**Idea.** The GBA draws layers by a **priority** number from 0 to 3. **Lower number =
+drawn in front.** Backgrounds and sprites each have their own priority. If they tie,
+the sprite wins.
+
+**Analogy.** Stacking clear plastic sheets on a desk. Sheet “0” is on top of the pile;
+sheet “3” is at the bottom. Wallpaper should be sheet 3; the character sticker should
+be a lower number so it sits on top.
+
+**Tiny example.** BG0 at priority 0 + sprite at priority 1 → wallpaper covers the
+robot (what broke `tile_bg` at first). BG0 at priority 3 + sprite at priority 1 →
+robot on top of the checkerboard.
+
+**In our engine.** `setup_bg0()` writes BG0CNT with priority **3**. SpriteRenderer
+still defaults to priority **1**. Change a sprite’s priority in the Inspector if you
+want something behind another sprite (not behind the wallpaper by accident).
+
+**Terms.** *Layer priority*, *BG0CNT*, *OAM attr2 priority*.
+
+**Where.** `runtime/include/gbe/hw.hpp` (`kBg0cntPriority`); SpriteRenderer `priority`
+field; `runtime/include/gbe/sprites.hpp`.

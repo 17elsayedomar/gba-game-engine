@@ -10,6 +10,7 @@ void set_backdrop_color(u16 color) {
 
 void configure_video(const VideoConfig& config) {
     u16 value = config.mode & 7;
+    if (config.bg0) value |= hw::kDispcntBg0;
     if (config.sprites) {
         // The engine always uses 1D sprite tile mapping: a sprite's tiles are
         // stored one after another, which is how the asset converter writes them.

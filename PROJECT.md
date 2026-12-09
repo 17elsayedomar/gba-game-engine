@@ -30,10 +30,10 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 
 | Item | Value |
 |---|---|
-| Phase | **Phase 2 complete** (M2.1–M2.5 ✅). **Phase 3** next |
-| Milestone | M3.1 ⬜ first background tilemap |
-| State | M2.5 closed (Omar exported + Programmer's Notepad build). Next: plan/start M3.1 |
-| Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
+| Phase | **Phase 2 complete** (M2.1–M2.5 ✅). **Phase 3** in progress |
+| Milestone | M3.2 ⬜ richer animation clips (next) |
+| State | M3.1 ✅ done (Omar Play: BG + robot). Next: M3.2 animation clips |
+| Code written | Runtime (`runtime/`: `core`, `sprites`, `bg`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); samples including `tile_bg`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
 ### Decisions
@@ -84,9 +84,9 @@ Host pipeline (M1.2; build: `docs/TESTING.md` "Commands"):
   the 12 OBJ sizes), lowering (Transform with parents, SpriteRenderer; one OAM entry
   per object, tiles and palette banks per asset), template-based emitter,
   `generated/` writer (write if changed, remove stale `gen_*`), `make` runner.
-- Scope limits: one scene profile (`tiled2d`), video mode 0, sprites only (no
-  backgrounds yet). Input, scripts, multi-frame sheets, and grid unpack are in
-  (M2.1 / M2.2).
+- Scope limits: one scene profile (`tiled2d`), video mode 0, sprites + optional
+  Mode 0 BG0 tilemap (M3.1). Input, scripts, multi-frame sheets, and grid unpack
+  are in (M2.1 / M2.2).
 - **Automatically tested** (67 unit cases) and **Emulator verified** (pipeline
   cases including `anim_sprite` OAM tile flip).
 
@@ -110,9 +110,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. Plan M2.4 (AABB collision) with Omar — `docs/ROADMAP.md`.
+1. M3.2 richer animation clips (fps / ping-pong as data) — plan then implement.
 2. Later backlog: Assets Ctrl+wheel thumb size; folder icons; Phase 3 auto-unpack;
-   drop on Hierarchy; colliders in the viewport.
+   drop on Hierarchy; colliders in the viewport; map painter UI.
 
 ## Known limitations / risks (top items)
 
@@ -233,3 +233,10 @@ Omar hand-test of Play + Unpack still open. Details: `docs/TESTING.md`.
 - **2026-12-09** — M2.4 AABB ✅ (Omar Play). M2.5 `gbe export` / File → Export Source ✅
   (Omar built export in Programmer's Notepad). Phase 2 complete. Next: M3.1 tilemap.
   Backlog: circle/3D colliders, Scene collider handles, step-offset; Assets UI polish.
+- **2026-12-09 (later)** — Started M3.1: gbe::bg, tilemap converter, samples/tile_bg ROM builds.
+- **2026-12-09 (evening)** — M3.1 wired through the engine, not just a hand ROM:
+  scene field `backgroundTilemap`, generate/load BG0, Inspector Scene dropdown when
+  nothing is selected, Scene View tilemap preview. Sample `tile_bg` is a real
+  `.gbeproj`. Unit tests 80/80; ROM builds; editor screenshot shows checkerboard + robot.
+- **2026-12-09 (later)** — Omar Play verified M3.1 (checkerboard + robot). Fixed BG0
+  priority 3 so wallpaper sits behind sprites. M3.1 ✅. Moving to M3.2.

@@ -65,6 +65,7 @@ private:
     EditorState* state_;
     QGraphicsScene* canvas_;
     QGraphicsRectItem* screen_ = nullptr;
+    QGraphicsPixmapItem* background_ = nullptr;  // Mode 0 BG0 tilemap preview
     QGraphicsRectItem* selectionBox_ = nullptr;
     QGraphicsRectItem* colliderBox_ = nullptr;  // BoxCollider outline on the selection
     QGraphicsSimpleTextItem* selectionLabel_ = nullptr;

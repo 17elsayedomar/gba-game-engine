@@ -177,6 +177,10 @@ void InspectorPanel::refresh() {
         if (const auto* o = gbe::editor::findObject(state_->document().scene(), state_->selected())) {
             shape = o->id;
             for (const auto& c : o->components) shape += "|" + c.id;
+        } else {
+            shape = "scene|";
+            if (state_->document().scene().backgroundTilemap) shape += *state_->document().scene().backgroundTilemap;
+            shape += "|assets:" + std::to_string(state_->document().project().assets.size());
         }
     }
     if (shape != shape_ || !content_) {
@@ -199,6 +203,7 @@ void InspectorPanel::rebuild() {
     x_ = y_ = frame_ = priority_ = nullptr;
     colW_ = colH_ = colOx_ = colOy_ = nullptr;
     colSolid_ = colStatic_ = nullptr;
+    sceneTilemap_ = nullptr;
     screenPos_ = nullptr;
     sprite_ = nullptr;
     scriptFields_.clear();
@@ -211,7 +216,30 @@ void InspectorPanel::rebuild() {
                              ? gbe::editor::findObject(state_->document().scene(), state_->selected())
                              : nullptr;
     if (!object) {
-        auto* hint = new QLabel("Select an object in the Scene or the Hierarchy.");
+        if (state_->hasDocument()) {
+            // Scene settings (no object selected): background tilemap for M3.1.
+            auto* box = new QGroupBox("Scene");
+            auto* form = new QFormLayout(box);
+            sceneTilemap_ = new QComboBox;
+            sceneTilemap_->addItem("(none — flat backdrop color only)", QString());
+            for (const auto& asset : state_->document().project().assets) {
+                sceneTilemap_->addItem(QString::fromStdString(Document::assetName(asset)),
+                                       QString::fromStdString(asset.id));
+            }
+            sceneTilemap_->setToolTip(
+                "Imported PNG used as a Mode 0 background tilemap behind sprites (multiples of 8×8)");
+            form->addRow("Background tilemap", sceneTilemap_);
+            connect(sceneTilemap_, &QComboBox::activated, this, [this](int index) {
+                const std::string id = sceneTilemap_->itemData(index).toString().toStdString();
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setBackgroundTilemap(id, diags);
+                });
+            });
+            column->addWidget(box);
+        }
+        auto* hint = new QLabel(state_->hasDocument()
+                                    ? "Select an object in the Scene or the Hierarchy to edit it."
+                                    : "Open a project to edit the scene.");
         hint->setWordWrap(true);
         hint->setEnabled(false);
         column->addWidget(hint);
@@ -402,6 +430,12 @@ void InspectorPanel::rebuild() {
 }
 
 void InspectorPanel::updateValues() {
+    if (sceneTilemap_ && state_->hasDocument()) {
+        QSignalBlocker block(sceneTilemap_);
+        const auto& tm = state_->document().scene().backgroundTilemap;
+        const int index = sceneTilemap_->findData(QString::fromStdString(tm ? *tm : ""));
+        sceneTilemap_->setCurrentIndex(index >= 0 ? index : 0);
+    }
     if (!name_) return;
     const auto& scene = state_->document().scene();
     const auto* object = gbe::editor::findObject(scene, state_->selected());

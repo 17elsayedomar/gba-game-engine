@@ -1,6 +1,7 @@
 #include "doctest.h"
 #include "gbe/assets/sheet_unpack.hpp"
 #include "gbe/assets/sprite_converter.hpp"
+#include "gbe/assets/tilemap_converter.hpp"
 #include "test_helpers.hpp"
 
 using namespace gbe;
@@ -177,4 +178,36 @@ TEST_CASE("unpackGrid punches corner background key to transparent") {
     CHECK(out[3] == 0);  // corner was magenta → alpha 0
     CHECK(out[(2 * 8 + 2) * 4 + 3] == 255);
     CHECK(out[(2 * 8 + 2) * 4 + 0] == 248);
+}
+
+TEST_CASE("M3.1 tilemap: 16x16 checker dedupes to 2 tiles and pads map to 32x32") {
+    test::TempDir dir;
+    // Same layout as samples/tile_bg/assets/bg_checker.png: red|blue / blue|red.
+    std::vector<std::uint8_t> rgba(16 * 16 * 4, 255);
+    auto fill = [&](int x0, int y0, int x1, int y1, int r, int g, int b) {
+        for (int y = y0; y < y1; ++y) {
+            for (int x = x0; x < x1; ++x) {
+                const size_t i = (static_cast<size_t>(y) * 16 + x) * 4;
+                rgba[i] = static_cast<std::uint8_t>(r);
+                rgba[i + 1] = static_cast<std::uint8_t>(g);
+                rgba[i + 2] = static_cast<std::uint8_t>(b);
+            }
+        }
+    };
+    fill(0, 0, 8, 8, 200, 40, 40);
+    fill(8, 0, 16, 8, 40, 40, 200);
+    fill(0, 8, 8, 16, 40, 40, 200);
+    fill(8, 8, 16, 16, 200, 40, 40);
+    test::writePng(dir.path() / "check.png", 16, 16, rgba);
+
+    Diagnostics diags;
+    auto map = assets::convertTilemapFile(dir.path() / "check.png", "check.png", diags);
+    REQUIRE_MESSAGE(map, diags.format());
+    CHECK(map->uniqueTileCount() == 2);
+    CHECK(map->map.size() == 32 * 32);
+    CHECK(map->map[0] == 0);
+    CHECK(map->map[1] == 1);
+    CHECK(map->map[32] == 1);
+    CHECK(map->map[33] == 0);
+    CHECK(map->colorCount == 2);
 }

@@ -22,6 +22,7 @@ void set_backdrop_color(u16 color);
 struct VideoConfig {
     u8 mode = 0;           // video mode 0-5; mode 0 = four tile backgrounds + sprites
     bool sprites = false;  // show the sprite layer
+    bool bg0 = false;      // show regular background 0 (tilemap; see gbe/bg.hpp)
 };
 
 // Applies a VideoConfig and takes the screen out of "forced blank" (the white

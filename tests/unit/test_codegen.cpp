@@ -110,6 +110,25 @@ TEST_CASE("M2.4: golden files - bump_walls generated/ is reproduced exactly") {
     CHECK(scene.find("PlayerController") != std::string::npos);
 }
 
+TEST_CASE("M3.1: golden files - tile_bg generated/ is reproduced exactly") {
+    test::TempDir dir;
+    auto generated = generateCopy(dir.path(), test::tileSampleDir());
+    auto golden = test::readTree(test::tileSampleDir() / "generated");
+    REQUIRE(generated.size() == golden.size());
+    for (const auto& [name, content] : golden) {
+        INFO("generated/", name, " differs from the checked-in golden file");
+        REQUIRE(generated.count(name));
+        CHECK(generated.at(name) == content);
+    }
+    const std::string& scene = generated.at("gen_scene_main.cpp");
+    CHECK(scene.find("gbe/bg.hpp") != std::string::npos);
+    CHECK(scene.find("gbe::bg::setup_bg0()") != std::string::npos);
+    CHECK(scene.find(".bg0 = true") != std::string::npos);
+    CHECK(scene.find("bg_checker") != std::string::npos);
+    const std::string& mk = generated.at("gen_build.mk");
+    CHECK(mk.find("bg") != std::string::npos);
+}
+
 TEST_CASE("M1.2 acceptance 4: generating twice, in two different folders, gives identical files") {
     test::TempDir a, b;
     fs::path deeper = b.path() / "some other" / "place";

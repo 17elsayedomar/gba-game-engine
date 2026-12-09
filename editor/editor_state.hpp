@@ -55,6 +55,8 @@ public:
 
     // One frame of the sprite as the GBA shows it. Null pixmap if unusable.
     QPixmap pixmapFor(const std::string& assetId, int frame = 0);
+    // 240×160 preview of a background tilemap asset (Mode 0 BG0). Null if unusable.
+    QPixmap pixmapForTilemap(const std::string& assetId);
 
     void log(LogLevel level, const QString& text);
     void report(const gbe::Diagnostics& diags);

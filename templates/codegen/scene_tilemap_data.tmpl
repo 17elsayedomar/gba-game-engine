@@ -1,0 +1,13 @@
+
+// --- Background tilemap "{{asset_name}}" (Mode 0 BG0) -------------------------
+namespace {
+const gbe::u16 {{ident}}_bg_palette[16] = {
+{{palette_rows}}
+};
+const gbe::u32 {{ident}}_bg_tiles[{{word_count}}] = {
+{{tile_rows}}
+};
+const gbe::u16 {{ident}}_bg_map[1024] = {
+{{map_rows}}
+};
+}  // namespace

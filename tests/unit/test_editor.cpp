@@ -327,6 +327,34 @@ TEST_CASE("M2.2: Inspector Frame is undoable and rejects out-of-range values") {
     CHECK(frame1.rgba[3] == 255);
 }
 
+TEST_CASE("M3.1: background tilemap is editable, undoable, and converts for preview") {
+    test::TempDir dir;
+    test::copyProject(test::tileSampleDir(), dir.path());
+    Diagnostics diags;
+    auto opened = Document::open(dir.path(), diags);
+    REQUIRE_MESSAGE(opened, diags.format());
+    Document doc = std::move(*opened);
+
+    REQUIRE(doc.scene().backgroundTilemap);
+    CHECK(*doc.scene().backgroundTilemap == "ast_b1c2d3e4f5061728");
+    const assets::ConvertedTilemap* map = doc.tilemap("ast_b1c2d3e4f5061728");
+    REQUIRE(map);
+    CHECK(map->uniqueTileCount() == 2);
+    CHECK(map->sourceWidth == 240);
+    CHECK(map->sourceHeight == 160);
+    assets::Image preview = assets::rasterizeTilemap(*map);
+    CHECK(preview.width == 240);
+    CHECK(preview.height == 160);
+    CHECK(preview.rgba[0 + 3] == 255);  // first pixel of tile 0 is opaque red-ish
+
+    REQUIRE(doc.setBackgroundTilemap("", diags));
+    CHECK_FALSE(doc.scene().backgroundTilemap.has_value());
+    CHECK(doc.undoText() == "Clear background tilemap");
+    REQUIRE(doc.undo());
+    REQUIRE(doc.scene().backgroundTilemap);
+    CHECK(*doc.scene().backgroundTilemap == "ast_b1c2d3e4f5061728");
+}
+
 TEST_CASE("the viewport preview shows exactly the GBA colors of the converted sprite") {
     Diagnostics diags;
     const fs::path png = test::sampleDir() / "assets" / "robot.png";

@@ -3,6 +3,7 @@
 #include <QImage>
 
 #include "gbe/assets/sprite_converter.hpp"
+#include "gbe/assets/tilemap_converter.hpp"
 
 bool EditorState::openProject(const std::filesystem::path& root) {
     gbe::Diagnostics diags;
@@ -45,6 +46,22 @@ QPixmap EditorState::pixmapFor(const std::string& assetId, int frame) {
         gbe::assets::Image image = gbe::assets::toImage(*sprite, frame);
         if (image.width > 0 && image.height > 0) {
             // QImage only borrows the bytes, so copy() makes it own them.
+            QImage view(image.rgba.data(), image.width, image.height, image.width * 4, QImage::Format_RGBA8888);
+            pixmap = QPixmap::fromImage(view.copy());
+        }
+    }
+    pixmaps_[key] = pixmap;
+    return pixmap;
+}
+
+QPixmap EditorState::pixmapForTilemap(const std::string& assetId) {
+    const std::string key = "tm#" + assetId;
+    auto cached = pixmaps_.find(key);
+    if (cached != pixmaps_.end()) return cached->second;
+    QPixmap pixmap;
+    if (const gbe::assets::ConvertedTilemap* map = document_->tilemap(assetId)) {
+        gbe::assets::Image image = gbe::assets::rasterizeTilemap(*map);
+        if (image.width > 0 && image.height > 0) {
             QImage view(image.rgba.data(), image.width, image.height, image.width * 4, QImage::Format_RGBA8888);
             pixmap = QPixmap::fromImage(view.copy());
         }

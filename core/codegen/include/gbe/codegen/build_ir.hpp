@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "gbe/assets/sprite_converter.hpp"
+#include "gbe/assets/tilemap_converter.hpp"
 #include "gbe/common/diagnostics.hpp"
 #include "gbe/model/project.hpp"
 
@@ -86,6 +87,13 @@ struct ScriptIR {
     std::string header;   // "scripts/player_controller.hpp"
 };
 
+// One scene's Mode 0 BG0 tilemap (M3.1), converted from a PNG asset.
+struct TilemapIR {
+    std::string assetName;  // file stem for comments
+    std::string ident;      // C++ prefix: e.g. "bg_checker"
+    assets::ConvertedTilemap data;
+};
+
 struct SceneIR {
     std::string id;
     std::string name;
@@ -96,8 +104,10 @@ struct SceneIR {
     std::vector<AssetPlacement> placements;  // in order of first use
     std::vector<ObjectIR> objects;           // in hierarchy order
     std::vector<int> scriptsUsed;            // BuildIR::scripts indexes used here, sorted
+    std::optional<TilemapIR> tilemap;
     bool usesSprites() const { return !placements.empty(); }
     bool usesScripts() const { return !scriptsUsed.empty(); }
+    bool usesTilemap() const { return tilemap.has_value(); }
     bool usesColliders() const {
         for (const ObjectIR& o : objects) {
             if (o.collider) return true;

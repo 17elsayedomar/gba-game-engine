@@ -202,8 +202,8 @@ std::optional<Scene> parseScene(std::string_view text, const std::string& file, 
     if (!checkFormat(*root, "gbe.scene", kSceneFormatVersion, file, diags)) return std::nullopt;
 
     bool ok = checkKeys(*root,
-                        {"backgroundColor", "format", "formatVersion", "id", "name", "objects", "profile",
-                         "videoMode"},
+                        {"backgroundColor", "backgroundTilemap", "format", "formatVersion", "id", "name",
+                         "objects", "profile", "videoMode"},
                         file, "the scene", diags);
     Scene scene;
     scene.path = file;
@@ -228,6 +228,21 @@ std::optional<Scene> parseScene(std::string_view text, const std::string& file, 
         return std::nullopt;
     }
     scene.backgroundColor = *background;
+    auto tilemap = root->find("backgroundTilemap");
+    if (tilemap != root->end() && !tilemap->is_null()) {
+        if (!tilemap->is_string()) {
+            diags.error(file, "\"backgroundTilemap\" must be an asset ID or null");
+            return std::nullopt;
+        }
+        const std::string tid = tilemap->get<std::string>();
+        if (!tid.empty()) {
+            if (!isValidId(tid, "ast")) {
+                diags.error(file, "\"backgroundTilemap\" is not a valid asset ID");
+                return std::nullopt;
+            }
+            scene.backgroundTilemap = tid;
+        }
+    }
 
     auto objects = root->find("objects");
     if (objects == root->end() || !objects->is_array()) {
@@ -269,6 +284,7 @@ std::string serializeScene(const Scene& scene) {
                  {"objects", std::move(objects)},
                  {"profile", scene.profile},
                  {"videoMode", scene.videoMode}};
+    if (scene.backgroundTilemap) root["backgroundTilemap"] = *scene.backgroundTilemap;
     return writeCanonicalJson(root);
 }
 

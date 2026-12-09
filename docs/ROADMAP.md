@@ -383,28 +383,71 @@ to M2.2), pixel editor, palette editor, richer animation clips, tilesets, tilema
 asset optimization.
 
 Split like Phase 2. Plan one milestone before starting it.
-- **M3.1** ⬜ first background tilemap in a scene (import tileset → paint a small map →
-  show behind sprites in Play);
+- **M3.1** ✅ first background tilemap (PNG → tiles+map; editor + Play) — Omar verified 2026-12-09;
 - **M3.2** ⬜ richer animation clips (fps / ping-pong as data, not only script loops);
 - **M3.3** ⬜ pixel / palette editors (or connected-region unpack) — order TBD with Omar.
 - Also candidate early: `GBE_PROPERTY` object links + sprite asset refs (Phase 2 leftover).
 
-### M3.1 — Background tilemap (first slice)  ⬜
-**Goal.** A scene can show a **tiled background** behind sprites: import a tileset
-image (or use a grid of 8×8 tiles), paint a small map in the editor (or author a
-simple map file), Play shows that BG in mGBA with sprites on top.
+### M3.1 — Background tilemap (first slice)  ✅
+**Goal.** A scene can show a **tiled background** behind sprites. First slice: import
+a background PNG → build tiles + map at generate time → Play shows BG0 under sprites.
 
 **Idea (beginner).** Sprites are stickers; a tilemap is wallpaper made of repeating
 8×8 stamps. The GBA draws backgrounds from tile VRAM + a map of which stamp goes
 where. We fill that from the project instead of leaving a flat backdrop color only.
 
-**Parts (draft):** tileset asset + converter; map data on the scene (or `.tilemap`);
-lowering assigns BG VRAM; runtime loads BG; editor: pick tileset, paint or place a
-starter map; sample; tests. Exact BG layer / screenbase choices documented in the
-milestone plan before coding.
+**Hardware (Mode 0, regular BG0, 4bpp) — decided for M3.1:**
+- Charblock **0** at `0x06000000` for BG tiles (sprites stay in OBJ VRAM `0x06010000`).
+- Screenblock **28** (near end of BG VRAM) for a 32×32 map (2 KiB); scroll (0,0).
+- BG palette: first 16 colors of BG palette RAM (entry 0 = backdrop still via
+  `set_backdrop_color`, or tileset color 0).
+- DISPCNT: Mode 0 + BG0 + OBJ (1D). BG0CNT: 4bpp, size 256×256, charbase 0, screenbase 28.
+- Priority: BG0 behind sprites (sprite priority 1 as today).
 
-**Not in M3.1:** affine BG, multiple layers, animated tiles, iso tilemaps (Phase 5),
-collision from tiles (can come right after).
+**Parts:**
+1. *Runtime `gbe/bg.hpp` (+ `.cpp` if needed):* `load_tiles`, `load_palette`,
+   `load_map` (32×32 u16 entries), `enable_bg0` / wire into `configure_video`.
+2. *Converter:* PNG (w,h multiples of 8) → unique 8×8 4bpp tiles + 32×32 (or clipped)
+   map with dedupe; ≤1024 unique tiles for charblock 0 (prefer << that for demos).
+3. *Project:* asset type or scene field pointing at a BG image / tileset; lowering
+   emits `gen` data + load calls in scene `load()`.
+4. *Sample `samples/tile_bg`:* static BG + existing robot sprite; emulator checks
+   a BG VRAM / palette fingerprint or visible compose later.
+5. *Editor (thin for M3.1):* import BG image / assign on scene; painting deferred.
+
+**Accept (draft):**
+1. Sample ROM: patterned BG visible behind the robot in mGBA.
+2. Unit: converter dedupes identical tiles; map indexes are stable.
+3. Omar Play: sees the background under the sprite.
+
+**Not in M3.1:** affine BG, multiple layers, animated tiles, map painter UI, scroll
+camera on BG, iso tilemaps (Phase 5), collision from tiles.
+
+
+### M3.2 — Richer animation clips  ⬜
+**Goal.** Multi-frame sprites can play at a chosen speed and direction **without** a
+script loop calling `set_frame` every frame. Clip data (fps, ping-pong / loop) lives
+on the asset or a small component; the runtime advances the frame.
+
+**Idea (beginner).** M2.2 already stores several frames in one PNG. Today a script
+must flip frames by hand. M3.2 is a wind-up toy: set the speed once, and it keeps
+walking through the frames (and can bounce back for ping-pong).
+
+**Parts (draft):**
+1. *Data:* clip fields — frame rate (or delay), play mode (once / loop / ping-pong),
+   optional start/end frame. Prefer asset `.meta` or a tiny `SpriteAnimator` component.
+2. *Runtime:* advance frame from `update` (or generated scene update) using `fixed` time
+   or frame counters; call existing `set_frame` / `tile_index`.
+3. *Editor:* Inspector fields + Scene View scrub or play preview (thin for first slice).
+4. *Sample:* extend `anim_sprite` (or a new sample) so idle walk uses clip data, not a
+   script `set_frame` loop.
+
+**Accept (draft):**
+1. Play: sheet animates at the chosen fps with loop or ping-pong.
+2. Unit: frame index sequence for a known fps/mode is stable.
+3. Omar Play verifies.
+
+**Not in M3.2:** full timeline editor, multiple named clips per sheet, blend trees.
 
 ## Phase 4 — Reusable authoring ⬜
 Prefabs (nested, variants, overrides), custom components, data assets, state machines, events.

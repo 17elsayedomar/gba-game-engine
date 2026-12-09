@@ -31,6 +31,7 @@ gbe_strict_warnings(gbe_model)
 
 add_library(gbe_assets STATIC
     assets/src/sprite_converter.cpp
+    assets/src/tilemap_converter.cpp
     assets/src/png_write.cpp
     assets/src/sheet_unpack.cpp
     assets/src/stb_image_impl.cpp)

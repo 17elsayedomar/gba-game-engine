@@ -310,6 +310,53 @@ GeneratedFile emitSceneHeader(const SceneIR& scene) {
                                                             {"scene_name", commentSafe(scene.name)}})};
 }
 
+std::string tilemapData(const SceneIR& scene) {
+    if (!scene.tilemap) return "";
+    const TilemapIR& tm = *scene.tilemap;
+    const assets::ConvertedTilemap& d = tm.data;
+    TemplateVars vars;
+    vars["asset_name"] = commentSafe(tm.assetName);
+    vars["ident"] = tm.ident;
+    vars["word_count"] = std::to_string(d.tiles.size());
+
+    std::vector<std::string> paletteRows;
+    for (size_t row = 0; row < 2; ++row) {
+        std::vector<std::string> cells;
+        for (size_t i = 0; i < 8; ++i) cells.push_back(hex4(d.palette[row * 8 + i]) + ",");
+        paletteRows.push_back("    " + join(cells, " "));
+    }
+    vars["palette_rows"] = join(paletteRows, "\n");
+
+    std::vector<std::string> tileRows;
+    for (size_t tile = 0; tile < d.tiles.size() / 8; ++tile) {
+        std::vector<std::string> cells;
+        for (size_t i = 0; i < 8; ++i) cells.push_back(hex8(d.tiles[tile * 8 + i]) + ",");
+        tileRows.push_back("    " + join(cells, " ") + "  // tile " + std::to_string(tile));
+    }
+    vars["tile_rows"] = join(tileRows, "\n");
+
+    std::vector<std::string> mapRows;
+    for (size_t row = 0; row < d.map.size(); row += 16) {
+        std::vector<std::string> cells;
+        for (size_t i = 0; i < 16 && row + i < d.map.size(); ++i) {
+            cells.push_back(std::to_string(d.map[row + i]) + ",");
+        }
+        mapRows.push_back("    " + join(cells, " "));
+    }
+    vars["map_rows"] = join(mapRows, "\n");
+    return renderTemplate("codegen/scene_tilemap_data.tmpl", vars);
+}
+
+std::string tilemapLoad(const SceneIR& scene) {
+    if (!scene.tilemap) return "";
+    const TilemapIR& tm = *scene.tilemap;
+    return renderBlock("codegen/scene_tilemap_load.tmpl",
+                       {{"asset_name", commentSafe(tm.assetName)},
+                        {"ident", tm.ident},
+                        {"tile_count", std::to_string(tm.data.uniqueTileCount())},
+                        {"word_count", std::to_string(tm.data.tiles.size())}});
+}
+
 GeneratedFile emitSceneSource(const BuildIR& ir, const SceneIR& scene) {
     const std::string name = "gen_scene_" + scene.ident + ".cpp";
     TemplateVars vars;
@@ -323,14 +370,24 @@ GeneratedFile emitSceneSource(const BuildIR& ir, const SceneIR& scene) {
     vars["b"] = std::to_string(scene.blue5);
     vars["script_includes"] = scriptIncludes(ir, scene);
     vars["state"] = sceneState(ir, scene);
+    vars["tilemap_data"] = tilemapData(scene);
+    vars["tilemap_load"] = tilemapLoad(scene);
     vars["sprite_loads"] = spriteLoads(ir, scene);
     vars["objects"] = objectBlocks(ir, scene);
     vars["place_call"] = scene.usesSprites() ? renderBlock("codegen/scene_place_call.tmpl", {}) : "";
     vars["update_body"] = updateBody(scene);
     vars["commit"] = scene.usesSprites() ? renderBlock("codegen/scene_commit.tmpl", {}) : "";
     vars["video_mode"] = std::to_string(scene.videoMode);
-    vars["video_text"] = scene.usesSprites() ? "with the sprite layer on" : "with no layers in use yet";
+    std::string layers;
+    if (scene.usesTilemap() && scene.usesSprites()) layers = "with BG0 tilemap and sprites";
+    else if (scene.usesTilemap()) layers = "with BG0 tilemap";
+    else if (scene.usesSprites()) layers = "with the sprite layer on";
+    else layers = "with no layers in use yet";
+    vars["video_text"] = layers;
     vars["sprites_on"] = scene.usesSprites() ? "true" : "false";
+    // Omit .bg0 when false so scenes without a tilemap keep the same generated text.
+    vars["bg0_field"] = scene.usesTilemap() ? ", .bg0 = true" : "";
+    vars["bg_include"] = scene.usesTilemap() ? "#include \"gbe/bg.hpp\"\n" : "";
     return {name, renderTemplate("codegen/scene_cpp.tmpl", vars)};
 }
 

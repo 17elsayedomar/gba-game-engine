@@ -57,6 +57,11 @@ SceneView::SceneView(EditorState* state, QWidget* parent)
     canvas_->addRect(kCanvas, Qt::NoPen, QColor(52, 52, 60))->setZValue(-3000);
     screen_ = canvas_->addRect(0, 0, kScreenW, kScreenH, Qt::NoPen, Qt::black);
     screen_->setZValue(-2000);
+    // Tilemap sits just above the backdrop color; sprites sit above this.
+    background_ = canvas_->addPixmap({});
+    background_->setTransformationMode(Qt::FastTransformation);
+    background_->setZValue(-1900);
+    background_->setVisible(false);
     // Yellow frame in front of everything. A "cosmetic" pen stays 1 screen
     // pixel wide at every zoom level.
     QPen framePen(QColor(255, 220, 80), 1);
@@ -124,6 +129,17 @@ void SceneView::sync() {
     const auto& doc = state_->document();
     const auto& scene = doc.scene();
     screen_->setBrush(toGbaColor(parseHexColor(scene.backgroundColor)));
+
+    // Background tilemap (Mode 0 BG0): drawn on top of the backdrop color so
+    // palette index 0 stays transparent the way the GBA does it.
+    if (scene.backgroundTilemap) {
+        QPixmap tilemap = state_->pixmapForTilemap(*scene.backgroundTilemap);
+        background_->setPixmap(tilemap);
+        background_->setVisible(!tilemap.isNull());
+    } else {
+        background_->setPixmap({});
+        background_->setVisible(false);
+    }
 
     // 1. Remove items of objects that no longer exist.
     std::set<std::string> alive;

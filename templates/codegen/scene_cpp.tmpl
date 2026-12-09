@@ -3,7 +3,7 @@
 
 #include "gen_assets.hpp"
 
-#include "gbe/camera.hpp"
+{{bg_include}}#include "gbe/camera.hpp"
 #include "gbe/collision.hpp"
 #include "gbe/core.hpp"
 #include "gbe/object.hpp"
@@ -14,19 +14,21 @@ namespace gen::{{namespace}} {
 
 {{vram_plan}}
 {{state}}
+{{tilemap_data}}
 void load() {
     //~ Camera at (0, 0): the screen's top-left looks at the world origin.
     gbe::camera::reset();
 
     //~ Scene setting "backgroundColor" {{background_hex}} = GBA color ({{r}}, {{g}}, {{b}}).
     gbe::set_backdrop_color(gbe::rgb15({{r}}, {{g}}, {{b}}));
+{{tilemap_load}}
 {{sprite_loads}}
 {{objects}}
 {{place_call}}
 {{commit}}
 
     //~ Video mode {{video_mode}} {{video_text}}. This also ends the white boot screen.
-    gbe::configure_video({.mode = {{video_mode}}, .sprites = {{sprites_on}}});
+    gbe::configure_video({.mode = {{video_mode}}, .sprites = {{sprites_on}}{{bg0_field}}});
 }
 
 void update() {

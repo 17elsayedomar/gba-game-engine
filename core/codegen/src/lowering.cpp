@@ -1,7 +1,9 @@
+#include <filesystem>
 #include <initializer_list>
 #include <map>
 #include <set>
 
+#include "gbe/assets/tilemap_converter.hpp"
 #include "gbe/codegen/build_ir.hpp"
 #include "gbe/common/text.hpp"
 #include "gbe/scripts/scripts.hpp"
@@ -47,9 +49,10 @@ struct CheckedObject {
 
 class SceneLowering {
 public:
-    SceneLowering(const model::Scene& scene, const BuildIR& ir, const std::map<std::string, int>& assetIndex,
-                  const std::vector<scripts::ScriptInfo>& scripts, Diagnostics& diags)
-        : scene_(scene), ir_(ir), assetIndex_(assetIndex), scripts_(scripts), diags_(diags) {}
+    SceneLowering(const model::Project& project, const model::Scene& scene, const BuildIR& ir,
+                  const std::map<std::string, int>& assetIndex, const std::vector<scripts::ScriptInfo>& scripts,
+                  Diagnostics& diags)
+        : project_(project), scene_(scene), ir_(ir), assetIndex_(assetIndex), scripts_(scripts), diags_(diags) {}
 
     std::optional<SceneIR> run(const std::string& ident) {
         SceneIR out;
@@ -62,6 +65,24 @@ public:
         out.red5 = (hexValue(hex[1]) * 16 + hexValue(hex[2])) >> 3;
         out.green5 = (hexValue(hex[3]) * 16 + hexValue(hex[4])) >> 3;
         out.blue5 = (hexValue(hex[5]) * 16 + hexValue(hex[6])) >> 3;
+
+        if (scene_.backgroundTilemap) {
+            const model::AssetMeta* meta = project_.findAsset(*scene_.backgroundTilemap);
+            if (!meta) {
+                error("backgroundTilemap " + *scene_.backgroundTilemap + " is not an imported asset");
+            } else {
+                auto data = assets::convertTilemapFile(project_.root / meta->path, meta->path, diags_);
+                if (!data) {
+                    failed_ = true;
+                } else {
+                    TilemapIR tm;
+                    tm.assetName = std::filesystem::path(meta->path).stem().generic_string();
+                    tm.ident = toIdentifier(tm.assetName);
+                    tm.data = std::move(*data);
+                    out.tilemap = std::move(tm);
+                }
+            }
+        }
 
         if (scene_.profile != "tiled2d") {
             error("rendering profile \"" + scene_.profile +
@@ -403,6 +424,7 @@ private:
         return position;
     }
 
+    const model::Project& project_;
     const model::Scene& scene_;
     const BuildIR& ir_;
     const std::map<std::string, int>& assetIndex_;
@@ -415,6 +437,21 @@ private:
     std::vector<int> state_;
 };
 
+bool assetUsedAsSprite(const model::Project& project, const std::string& assetId) {
+    for (const model::Scene& scene : project.scenes) {
+        for (const model::GameObject& object : scene.objects) {
+            for (const model::Component& c : object.components) {
+                if (c.type != "SpriteRenderer") continue;
+                auto sprite = c.fields.find("sprite");
+                if (sprite != c.fields.end() && sprite->is_string() && sprite->get<std::string>() == assetId) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 std::optional<BuildIR> lowerProject(const model::Project& project, Diagnostics& diags) {
@@ -423,14 +460,21 @@ std::optional<BuildIR> lowerProject(const model::Project& project, Diagnostics& 
     ir.romTitle = project.settings.romTitle;
     bool ok = true;
 
-    // Convert every imported image (sorted by path, so names and order are stable).
+    // Convert every imported image that is a legal sprite (sorted by path).
+    // Images used only as background tilemaps may be any multiple of 8×8.
     std::map<std::string, int> assetIndex;
     std::set<std::string> assetNames;
     for (const model::AssetMeta& meta : project.assets) {
-        auto data = assets::convertSpriteFile(project.root / meta.path, meta.path, diags, meta.frameWidth,
+        Diagnostics spriteDiags;
+        auto data = assets::convertSpriteFile(project.root / meta.path, meta.path, spriteDiags, meta.frameWidth,
                                               meta.frameHeight);
         if (!data) {
-            ok = false;
+            if (assetUsedAsSprite(project, meta.id)) {
+                for (const Diagnostic& d : spriteDiags.items()) diags.error(d.file, d.line, d.message);
+                ok = false;
+            } else {
+                diags.warning(meta.path, "not a GBA sprite size; it can still be used as a background tilemap");
+            }
             continue;
         }
         SpriteAssetIR asset;
@@ -461,7 +505,7 @@ std::optional<BuildIR> lowerProject(const model::Project& project, Diagnostics& 
     std::set<std::string> sceneNames;
     for (const model::Scene& scene : project.scenes) {
         std::string ident = uniqueName(toIdentifier(scene.name), sceneNames);
-        SceneLowering lowering(scene, ir, assetIndex, available, diags);
+        SceneLowering lowering(project, scene, ir, assetIndex, available, diags);
         if (auto lowered = lowering.run(ident)) {
             if (scene.id == project.settings.startScene) ir.startScene = static_cast<int>(ir.scenes.size());
             ir.scenes.push_back(std::move(*lowered));
@@ -492,6 +536,12 @@ std::optional<BuildIR> lowerProject(const model::Project& project, Diagnostics& 
     for (const SceneIR& scene : ir.scenes) {
         if (scene.usesSprites()) {
             ir.modules.push_back("sprites");
+            break;
+        }
+    }
+    for (const SceneIR& scene : ir.scenes) {
+        if (scene.usesTilemap()) {
+            ir.modules.push_back("bg");
             break;
         }
     }

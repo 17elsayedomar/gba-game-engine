@@ -151,6 +151,7 @@ bool Document::deleteAsset(const std::string& assetId, Diagnostics& diags) {
                                 [&](const model::AssetMeta& a) { return a.id == assetId; }),
                  assets.end());
     spriteCache_.erase(assetId);
+    tilemapCache_.erase(assetId);
     ++revision_;
     return true;
 }
@@ -168,6 +169,7 @@ std::optional<model::AssetMeta> Document::renameAsset(const std::string& assetId
     std::sort(project_.assets.begin(), project_.assets.end(),
               [](const model::AssetMeta& a, const model::AssetMeta& b) { return a.path < b.path; });
     spriteCache_.erase(updated->id);  // path changed; reload next thumb
+    tilemapCache_.erase(updated->id);
     ++revision_;
     return updated;
 }
@@ -185,6 +187,7 @@ std::optional<model::AssetMeta> Document::moveAsset(const std::string& assetId, 
     std::sort(project_.assets.begin(), project_.assets.end(),
               [](const model::AssetMeta& a, const model::AssetMeta& b) { return a.path < b.path; });
     spriteCache_.erase(updated->id);
+    tilemapCache_.erase(updated->id);
     ++revision_;
     return updated;
 }
@@ -215,6 +218,19 @@ const assets::ConvertedSprite* Document::sprite(const std::string& assetId) cons
                                                   asset->frameWidth, asset->frameHeight);
         }
         cached = spriteCache_.emplace(assetId, std::move(converted)).first;
+    }
+    return cached->second ? &*cached->second : nullptr;
+}
+
+const assets::ConvertedTilemap* Document::tilemap(const std::string& assetId) const {
+    auto cached = tilemapCache_.find(assetId);
+    if (cached == tilemapCache_.end()) {
+        std::optional<assets::ConvertedTilemap> converted;
+        if (const model::AssetMeta* asset = project_.findAsset(assetId)) {
+            Diagnostics ignored;
+            converted = assets::convertTilemapFile(project_.root / asset->path, asset->path, ignored);
+        }
+        cached = tilemapCache_.emplace(assetId, std::move(converted)).first;
     }
     return cached->second ? &*cached->second : nullptr;
 }
@@ -407,6 +423,20 @@ bool Document::removeComponent(const std::string& objectId, const std::string& c
                       [&](const model::Component& c) { return c.id == componentId; });
         return true;
     });
+}
+
+bool Document::setBackgroundTilemap(const std::string& assetId, Diagnostics& diags) {
+    if (!assetId.empty() && !project_.findAsset(assetId)) {
+        diags.error(scene().path, "background tilemap asset \"" + assetId + "\" is not an imported image");
+        return false;
+    }
+    const std::optional<std::string> next = assetId.empty() ? std::nullopt : std::optional<std::string>(assetId);
+    if (scene().backgroundTilemap == next) return false;
+    return edit(assetId.empty() ? "Clear background tilemap" : "Set background tilemap", "", 0,
+                [&](model::Scene& s) {
+                    s.backgroundTilemap = next;
+                    return true;
+                });
 }
 
 bool Document::setComponentField(const std::string& objectId, const std::string& componentId, const std::string& key,
