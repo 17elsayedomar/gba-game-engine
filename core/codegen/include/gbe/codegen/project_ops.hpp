@@ -92,4 +92,12 @@ bool addScriptComponent(const std::filesystem::path& projectRoot, const std::str
 std::string makeRuntimePath(const std::filesystem::path& projectFolder, const std::filesystem::path& engineRuntime,
                             Diagnostics& diags);
 
+// M2.5: self-contained source export. Generates the project, then copies
+// main.cpp, Makefile (GBE_RUNTIME := runtime), scripts/, generated/, and a full
+// runtime/ tree into `outDir`, plus README.md and THIRD_PARTY_LICENSES.txt.
+// `outDir` must not exist, or must be an empty directory. Does not copy
+// .gbeproj, scenes/, or assets/ (tile data is already in generated/).
+bool exportSource(const std::filesystem::path& projectRoot, const std::filesystem::path& outDir,
+                  const std::filesystem::path& engineRuntime, Diagnostics& diags);
+
 }  // namespace gbe::codegen

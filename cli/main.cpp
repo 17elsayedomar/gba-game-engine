@@ -46,6 +46,9 @@ Usage:
       Check the project and write generated/gen_* files.
   gbe build <project>
       generate, then run make with devkitARM to produce the .gba ROM.
+  gbe export <project> <folder>
+      Self-contained source export: generated C++, scripts, a local runtime/
+      copy, Makefile, README. Build the folder with only devkitARM (no editor).
 
 <project> is the project folder (the one containing the .gbeproj file).
 )";
@@ -218,6 +221,18 @@ int commandBuild(const Args& args) {
     return kOk;
 }
 
+int commandExport(const Args& args, const char* argv0) {
+    if (args.positional.size() != 2) return kUsage;
+    gbe::Diagnostics diags;
+    bool ok = gbe::codegen::exportSource(args.positional[0], args.positional[1],
+                                         gbe::build::findEngineRuntime(argv0), diags);
+    printDiagnostics(diags);
+    if (!ok) return kFailed;
+    std::cout << "Exported self-contained source to " << args.positional[1] << "\n";
+    std::cout << "Build there with make (DEVKITARM set); see README.md\n";
+    return kOk;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -242,6 +257,7 @@ int main(int argc, char** argv) {
     else if (command == "add-script") code = commandAddScript(args);
     else if (command == "generate") code = commandGenerate(args);
     else if (command == "build") code = commandBuild(args);
+    else if (command == "export") code = commandExport(args, argv[0]);
     else std::cerr << "error: unknown command \"" << command << "\"\n";
 
     if (code == kUsage) std::cerr << "\n" << kHelp;

@@ -245,6 +245,22 @@ TEST_CASE("component rules give clear messages") {
     CHECK(diags.format().find("already has a SpriteRenderer") != std::string::npos);
     CHECK_FALSE(doc.renameObject(player, "", diags));
     CHECK(doc.uniqueObjectName("Player") == "Player 2");
+
+    REQUIRE(doc.addComponent(player, "BoxCollider", "", diags));
+    const auto* box = editor::findComponent(*editor::findObject(doc.scene(), player), "BoxCollider");
+    REQUIRE(box);
+    CHECK(box->fields["size"] == nlohmann::json::array({16, 16}));
+    CHECK(box->fields["solid"] == true);
+    CHECK(box->fields["static"] == false);
+    CHECK_FALSE(doc.addComponent(player, "BoxCollider", "", diags));
+    CHECK(diags.format().find("already has a BoxCollider") != std::string::npos);
+
+    // Transform blocked by BoxCollider when there is no SpriteRenderer.
+    std::string wall = doc.createObject("Wall", 8, 8);
+    REQUIRE(doc.addComponent(wall, "BoxCollider", "", diags));
+    const auto& wallTransform = *editor::findComponent(*editor::findObject(doc.scene(), wall), "Transform");
+    CHECK_FALSE(doc.removeComponent(wall, wallTransform.id, diags));
+    CHECK(diags.format().find("remove the BoxCollider") != std::string::npos);
 }
 
 TEST_CASE("field edits merge per session and are undoable") {

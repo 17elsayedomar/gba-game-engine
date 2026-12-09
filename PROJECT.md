@@ -30,9 +30,9 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 
 | Item | Value |
 |---|---|
-| Phase | **Phase 2 — Interaction and scripts** (M2.1–M2.3 ✅; M2.4 next) |
-| Milestone | M2.4 ⬜ box collision (AABB) between objects |
-| State | M2.3 closed (Omar Play). Next: plan M2.4 with Omar |
+| Phase | **Phase 2 complete** (M2.1–M2.5 ✅). **Phase 3** next |
+| Milestone | M3.1 ⬜ first background tilemap |
+| State | M2.5 closed (Omar exported + Programmer's Notepad build). Next: plan/start M3.1 |
 | Code written | Runtime (`runtime/`: `core`, `sprites`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); sample `samples/hello_sprite`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -229,4 +229,7 @@ Omar hand-test of Play + Unpack still open. Details: `docs/TESTING.md`.
   unpack punches shared corner background; oversized PNGs import as sheets for
   Unpack. Then multi-select + Sheets filter + drag to folder/Scene/Inspector.
   Omar verified; M2.2 ✅. Backlog noted: Ctrl+wheel asset thumbs, folder icons.
-  M2.3 camera + `scroll_camera`; Omar Play verified; M2.3 ✅.
+  M2.3 camera + `scroll_camera`; Omar Play verified; M2.3 ✅. Pushed to GitHub.
+- **2026-12-09** — M2.4 AABB ✅ (Omar Play). M2.5 `gbe export` / File → Export Source ✅
+  (Omar built export in Programmer's Notepad). Phase 2 complete. Next: M3.1 tilemap.
+  Backlog: circle/3D colliders, Scene collider handles, step-offset; Assets UI polish.

@@ -1,0 +1,19 @@
+THIRD_PARTY_LICENSES — {{project_name}} (exported source)
+========================================================
+
+This export was produced by GBA Game Engine. The files under runtime/ are a copy
+of the engine's Game Boy Advance runtime (headers and the modules this game
+links). They are shipped so you can build without installing the full engine.
+
+Toolchain (not included in this folder)
+---------------------------------------
+devkitARM / devkitPro (GCC, binutils, gba.specs, gbafix, …)
+  The tools themselves are GPL. Running them to build a ROM does not make your
+  game GPL. Do not copy GPL toolchain sources into this tree.
+
+Host-only libraries (not in this ROM)
+-------------------------------------
+nlohmann/json, stb_image, doctest, Qt — used by the editor and `gbe` on the PC.
+They are not copied into this export and are not linked into the .gba.
+
+If you redistribute this source or the ROM, keep this notice with it.

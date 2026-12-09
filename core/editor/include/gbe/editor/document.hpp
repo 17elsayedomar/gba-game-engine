@@ -83,8 +83,9 @@ public:
     // Moves the object so that its SCREEN position becomes (x, y); the stored
     // position stays relative to the parent.
     bool moveObject(const std::string& objectId, Point screen, int session);
-    // type "Transform" or "SpriteRenderer". A SpriteRenderer needs `spriteAsset`
-    // (an imported sprite's ID) and a Transform on the object.
+    // type "Transform", "SpriteRenderer", or "BoxCollider". A SpriteRenderer needs
+    // `spriteAsset` (an imported sprite's ID) and a Transform. BoxCollider needs
+    // a Transform (size defaults to 16×16).
     bool addComponent(const std::string& objectId, const std::string& type, const std::string& spriteAsset,
                       Diagnostics& diags);
     bool removeComponent(const std::string& objectId, const std::string& componentId, Diagnostics& diags);

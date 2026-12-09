@@ -5,6 +5,7 @@
 
 #include "doctest/doctest.h"
 #include "gbe/camera.hpp"
+#include "gbe/collision.hpp"
 #include "gbe/fixed.hpp"
 #include "gbe/input.hpp"
 #include "gbe/object.hpp"
@@ -140,6 +141,58 @@ TEST_CASE("input: held, pressed and released from KEYINPUT values") {
 
     input::update(0xFFFF);  // bits above the ten buttons are ignored
     CHECK(!input::held(Key::A));
+}
+
+TEST_CASE("M2.4 collision: AABB overlaps uses exclusive edges") {
+    using gbe::collision::Rect;
+    using gbe::collision::overlaps;
+    CHECK(overlaps(Rect{0, 0, 16, 16}, Rect{8, 8, 16, 16}));
+    CHECK(!overlaps(Rect{0, 0, 16, 16}, Rect{16, 0, 16, 16}));  // touch right edge
+    CHECK(!overlaps(Rect{0, 0, 16, 16}, Rect{0, 16, 16, 16}));  // touch bottom edge
+    CHECK(!overlaps(Rect{0, 0, 0, 16}, Rect{0, 0, 16, 16}));    // zero size
+}
+
+TEST_CASE("M2.4 collision: resolve_solids pushes mover out of static wall") {
+    gbe::Object objs[2]{};
+    objs[0].x = 90;  // would overlap wall at x=100 (both 16 wide)
+    objs[0].y = 50;
+    objs[0].col_w = 16;
+    objs[0].col_h = 16;
+    objs[0].col_solid = true;
+    objs[0].col_static = false;
+
+    objs[1].x = 100;
+    objs[1].y = 50;
+    objs[1].col_w = 16;
+    objs[1].col_h = 16;
+    objs[1].col_solid = true;
+    objs[1].col_static = true;
+
+    CHECK(gbe::collision::overlaps(objs[0], objs[1]));
+    gbe::collision::resolve_solids(objs, 2);
+    CHECK(!gbe::collision::overlaps(objs[0], objs[1]));
+    CHECK(objs[0].x.to_int() == 84);  // 100 - 16
+    CHECK(objs[1].x.to_int() == 100);  // static unchanged
+}
+
+TEST_CASE("M2.4 collision: non-solid trigger does not push") {
+    gbe::Object objs[2]{};
+    objs[0].x = 90;
+    objs[0].y = 50;
+    objs[0].col_w = 16;
+    objs[0].col_h = 16;
+    objs[0].col_solid = true;
+
+    objs[1].x = 100;
+    objs[1].y = 50;
+    objs[1].col_w = 16;
+    objs[1].col_h = 16;
+    objs[1].col_solid = false;  // trigger
+
+    CHECK(gbe::collision::overlaps(objs[0], objs[1]));
+    gbe::collision::resolve_solids(objs, 2);
+    CHECK(objs[0].x.to_int() == 90);  // not pushed
+    CHECK(gbe::collision::overlaps(objs[0], objs[1]));
 }
 
 TEST_CASE("M2.2: Object set_frame clamps and tile_index follows the sheet") {

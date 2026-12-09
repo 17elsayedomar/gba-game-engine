@@ -37,6 +37,7 @@ private:
     bool maybeSave();  // false = the user cancelled
     void newProjectDialog();
     void openProjectDialog();
+    void exportSourceDialog();
     void createObject();
     void deleteSelected();
 

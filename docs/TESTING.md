@@ -63,10 +63,10 @@ python tests\integration\test_pipeline.py             # CLI end to end + emulato
 python tests\integration\test_pipeline.py --update    # rewrite reference PNGs (inspect them!)
 ```
 
-### Golden files (M1.2 / M2.1 / M2.2 / M2.3)
+### Golden files (M1.2 / M2.1 / M2.2 / M2.3 / M2.4)
 `samples/hello_sprite/generated/`, `samples/move_sprite/generated/`,
-`samples/anim_sprite/generated/`, and `samples/scroll_camera/generated/` are golden
-outputs: unit tests regenerate each
+`samples/anim_sprite/generated/`, `samples/scroll_camera/generated/`, and
+`samples/bump_walls/generated/` are golden outputs: unit tests regenerate each
 sample in a temporary copy and compare every file byte for byte. After an
 intentional generator or template change, run `gbe generate` on each sample,
 review the diffs in Git, and commit them together with the change.
@@ -205,6 +205,20 @@ the scene's backdrop.
      square slides the other way (that is the camera scrolling, not inverted keys).
      Inspector world X/Y on Player still change when you move.
   Result to report: which step failed and what you saw instead.
+- **M2.4 collision by hand** (fresh `gbe_editor.exe`; open
+  `samples\bump_walls\bump_walls.gbeproj`):
+  1. Viewport: robot at left; gray wall column mid-screen; gray floor stubs below.
+     Select Player → green dashed BoxCollider outline matches the sprite.
+  2. F5: hold Right — robot stops against the wall (does not walk through). Hold
+     Down — stops on the floor stubs. Slide along a wall with Up/Down while
+     pressing into it.
+  Result to report: which step failed and what you saw instead.
+- **M2.5 export by hand** (see also `samples/EXPORT.md`):
+  1. CLI: `gbe export samples/move_sprite <empty-folder>` (use a path outside the
+     repo). Or editor: open move_sprite → File → Export Source…
+  2. In that folder (MSYS2 / DEVKITARM set): `make` → `move_sprite.gba`.
+  3. Open the ROM in mGBA; D-pad should move the robot like Play in the editor.
+  Result to report: which step failed and what you saw instead.
 
 ## Recent results
 | Date | What | Result | Label |
@@ -261,6 +275,10 @@ the scene's backdrop.
 | 2026-12-08 | **M2.2** hand-test (Omar): Play anim, unpack, any-size import, folders, multi-select, drag | Works as described | **Manually tested** |
 | 2026-12-08 | **M2.3** camera + `scroll_camera` (follow keeps OAM at 112,72) | `gbe_tests` 72/72; `move_sprite` + `scroll_camera` pipeline PASS | **Automatically tested**, **Emulator verified** |
 | 2026-12-09 | **M2.3** Play by hand (Omar): camera follow; cyan Landmark slides opposite | Works; earlier confusion was two identical robots | **Manually tested**, **Emulator verified** (by eye) |
+| 2026-12-09 | **M2.4** AABB + `bump_walls` (player stops at x=84 vs wall at 100) | `gbe_tests` 76/76; full `test_pipeline.py` incl. bump_walls PASS | **Automatically tested**, **Emulator verified** |
+| 2026-12-09 | **M2.4** Play by hand (Omar): walls block; Inspector width edit bumps earlier | Works as described | **Manually tested**, **Emulator verified** (by eye) |
+| 2026-12-09 | **M2.5** `gbe export` + make in export folder; ROM OAM matches move_sprite | `gbe_tests` 77/77; full pipeline incl. export_source PASS | **Automatically tested**, **Emulator verified** |
+| 2026-12-09 | **M2.5** by hand (Omar): export source, build in Programmer's Notepad, ROM runs | Works as described | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |
 
 ## Known limitations

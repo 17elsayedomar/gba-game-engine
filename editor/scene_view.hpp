@@ -66,6 +66,7 @@ private:
     QGraphicsScene* canvas_;
     QGraphicsRectItem* screen_ = nullptr;
     QGraphicsRectItem* selectionBox_ = nullptr;
+    QGraphicsRectItem* colliderBox_ = nullptr;  // BoxCollider outline on the selection
     QGraphicsSimpleTextItem* selectionLabel_ = nullptr;
     std::map<std::string, ObjectItems> items_;
     int zoomStep_ = 1;  // 2x: the screen and some room around it fit on a laptop

@@ -71,6 +71,11 @@ SceneView::SceneView(EditorState* state, QWidget* parent)
     selectionPen.setCosmetic(true);
     selectionBox_ = canvas_->addRect(0, 0, 1, 1, selectionPen);
     selectionBox_->setZValue(1999);
+    QPen colliderPen(QColor(80, 220, 120), 1, Qt::DashLine);
+    colliderPen.setCosmetic(true);
+    colliderBox_ = canvas_->addRect(0, 0, 1, 1, colliderPen, Qt::NoBrush);
+    colliderBox_->setZValue(1998);
+    colliderBox_->setVisible(false);
     selectionLabel_ = canvas_->addSimpleText("");
     selectionLabel_->setBrush(QColor(80, 200, 255));
     selectionLabel_->setFlag(QGraphicsItem::ItemIgnoresTransformations);
@@ -162,16 +167,34 @@ void SceneView::sync() {
         }
     }
 
-    // 3. Selection frame and name.
+    // 3. Selection frame, BoxCollider outline, and name.
     const auto* selected = gbe::editor::findObject(scene, state_->selected());
     selectionBox_->setVisible(selected != nullptr);
     selectionLabel_->setVisible(selected != nullptr);
+    colliderBox_->setVisible(false);
     if (selected) {
         const ObjectItems& items = items_[selected->id];
         QRectF box = items.sprite->isVisible() ? items.sprite->sceneBoundingRect() : items.marker->sceneBoundingRect();
         selectionBox_->setRect(box.adjusted(-0.5, -0.5, 0.5, 0.5));
         selectionLabel_->setText(QString::fromStdString(selected->name));
         selectionLabel_->setPos(box.left(), box.top() - 7);
+        if (const auto* collider = gbe::editor::findComponent(*selected, "BoxCollider")) {
+            auto size = collider->fields.find("size");
+            if (size != collider->fields.end() && size->is_array() && size->size() == 2 &&
+                (*size)[0].is_number_integer() && (*size)[1].is_number_integer()) {
+                int ox = 0;
+                int oy = 0;
+                auto offset = collider->fields.find("offset");
+                if (offset != collider->fields.end() && offset->is_array() && offset->size() == 2 &&
+                    (*offset)[0].is_number_integer() && (*offset)[1].is_number_integer()) {
+                    ox = (*offset)[0].get<int>();
+                    oy = (*offset)[1].get<int>();
+                }
+                Point p = gbe::editor::worldPosition(scene, *selected);
+                colliderBox_->setRect(p.x + ox, p.y + oy, (*size)[0].get<int>(), (*size)[1].get<int>());
+                colliderBox_->setVisible(true);
+            }
+        }
     }
 }
 

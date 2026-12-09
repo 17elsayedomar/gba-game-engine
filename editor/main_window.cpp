@@ -96,6 +96,8 @@ void MainWindow::buildMenus() {
     saveAction_ = file->addAction("&Save Scene", QKeySequence::Save, this, &MainWindow::save);
     file->addSeparator();
     QAction* import = file->addAction("&Import PNG...", assets_, &AssetsPanel::importDialog);
+    QAction* exportSource = file->addAction("E&xport Source...");
+    connect(exportSource, &QAction::triggered, this, &MainWindow::exportSourceDialog);
     file->addSeparator();
     file->addAction("E&xit", this, &QWidget::close);
 
@@ -150,7 +152,7 @@ void MainWindow::buildMenus() {
     bar->addAction(snap);
     bar->addAction(hand);
 
-    needsProject_ = {saveAction_, import, create, del, playAction_};
+    needsProject_ = {saveAction_, import, exportSource, create, del, playAction_};
 }
 
 void MainWindow::updateTitleAndActions() {
@@ -252,6 +254,33 @@ void MainWindow::newProjectDialog() {
 void MainWindow::openProjectDialog() {
     QString file = QFileDialog::getOpenFileName(this, "Open Project", {}, "GBA Game Engine projects (*.gbeproj)");
     if (!file.isEmpty()) openProject(file.toStdWString());
+}
+
+void MainWindow::exportSourceDialog() {
+    if (!state_->hasDocument()) return;
+    if (!maybeSave()) return;
+    const QString suggested = QString::fromStdString(state_->document().project().settings.name) + "-source";
+    QString parent = QFileDialog::getExistingDirectory(this, "Where should the export folder go?");
+    if (parent.isEmpty()) return;
+    bool ok = false;
+    QString name = QInputDialog::getText(this, "Export Source", "Folder name (must be empty or new):",
+                                         QLineEdit::Normal, suggested, &ok)
+                       .trimmed();
+    if (!ok || name.isEmpty()) return;
+    const std::filesystem::path out = std::filesystem::path(parent.toStdWString()) / name.toStdWString();
+
+    gbe::Diagnostics diags;
+    const auto runtime = gbe::build::findEngineRuntime(QApplication::applicationFilePath().toStdWString());
+    const bool exported =
+        gbe::codegen::exportSource(state_->document().project().root, out, runtime, diags);
+    state_->report(diags);
+    if (!exported) {
+        statusBar()->showMessage("Export failed, see Console", 5000);
+        return;
+    }
+    state_->log(LogLevel::Info, "Exported self-contained source to " + QString::fromStdWString(out.wstring()) +
+                                    " — build with make (see README.md)");
+    statusBar()->showMessage("Exported source", 5000);
 }
 
 void MainWindow::createObject() {

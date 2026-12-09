@@ -97,11 +97,12 @@ Split into small milestones like Phase 1. Plan one milestone in detail before st
 - **M2.1** ✅ buttons, movement and the first user script;
 - **M2.2** ✅ simple animation (multi-frame sheets) + grid spritesheet unpack;
 - **M2.3** ✅ camera and a world larger than the screen;
-- **M2.4** box collision (AABB) between objects;
-- **M2.5** exporting a project as plain source code that builds without the engine
+- **M2.4** ✅ box collision (AABB) between objects;
+- **M2.5** ✅ exporting a project as plain source code that builds without the engine
   installed, plus sample scripts.
 - Later (was listed under M2.2 earlier): sprite *asset* references and object links in
-  `GBE_PROPERTY` (int/bool already shipped in M2.1).
+  `GBE_PROPERTY` (int/bool already shipped in M2.1) — candidate for an early Phase 3
+  slice or a small M2.6 if needed for samples.
 
 ### M2.1 — Buttons, movement, first user script  ✅ (2026-12-06; Omar Play/mGBA + compile-error Console)
 **Result:** Acceptances 1–9 met. Runtime (`fixed`, `input`), scanner, Script component,
@@ -280,10 +281,130 @@ tilemaps, collision, locking camera to bounds (script may clamp itself).
 
 **Editor backlog (not M2.3):** Assets Ctrl+wheel icon size; folder icons in the tree.
 
+### M2.4 — AABB collision between objects  ✅ (2026-12-09; Omar Play + Inspector)
+**Result:** Acceptances met. `gbe/collision.hpp`, BoxCollider, `bump_walls`, unit +
+emulator PASS; Omar verified Play and Inspector size edits.
+**Goal.** Objects can have a rectangular **BoxCollider**. Solid colliders block each
+other (player cannot walk through a wall). Scripts can ask “do these two overlap?”
+for triggers (coins, doors). Play in mGBA matches that behavior.
+
+**Idea (beginner).** Each collider is an invisible rectangle in the world (axis-aligned
+bounding box = AABB). Two boxes overlap if they share any area — like two sticky notes
+on a desk. After scripts move objects, the engine pushes **solid** movers out of
+**static** solids so they no longer overlap. Non-solid colliders never push; they are
+only for `gbe::collision::overlaps` checks in scripts.
+
+**Parts:**
+- *Runtime (`gbe/collision.hpp`, header-only like camera):*
+  - `Rect` + `overlaps(Rect, Rect)` / `overlaps(Object, Object)` using each object's
+    `col_w`/`col_h`/`col_ox`/`col_oy` and its `x`/`y` as world (roots; see limit below).
+  - Object fields: size, optional pixel offset, `col_solid`, `col_static`.
+  - `resolve_solids(objects, n)`: pairwise; static never moves; solid+solid separates
+    on the shallowest axis. A few iterations so corners settle.
+- *Component `BoxCollider`:* fields `size` `[w,h]`, optional `offset` `[ox,oy]`,
+  `solid` (default true), `static` (default false). Needs Transform. Lowering fills
+  Object collider fields; scenes with any collider emit `resolve_solids` after scripts
+  and before `place_sprites` (loop: input → scripts → physics → camera/sprites).
+- *Editor:* Add Component → BoxCollider; Inspector edits size/offset/solid/static;
+  Scene View draws a collider outline on the selected object.
+- *Sample `samples/bump_walls`:* D-pad player (solid, not static) vs static wall boxes;
+  optional non-solid coin that the script detects with `overlaps` and “collects”
+  (hide / move off-screen).
+- *Tests:* unit tests for overlap + resolve; codegen/golden for sample; emulator:
+  walk into a wall and OAM X/Y stops advancing into the wall; two runs identical.
+
+**Accept (draft):**
+1. Two AABBs that share area → `overlaps` true; touching edges only → false (or document
+   half-open rule and stick to it).
+2. Moving solid vs static solid: after `resolve_solids`, they no longer overlap; static
+   position unchanged.
+3. Sample + emulator: player slides along / stops at walls; coin collect works if present.
+4. Manual (Omar): Play `bump_walls`; cannot walk through walls; Inspector/outline match.
+
+**Not in M2.4:** circle/slope collision, velocity/mass, continuous sweep, tilemap
+collision, Hierarchy drag of colliders, parented collider world-space resolve (M2.4
+uses object `x`/`y` as world — sample objects are roots). Collider gizmos beyond a
+simple selection outline.
+
+**Backlog after M2.4 (Omar, 2026-12-09):**
+- Other collider shapes (circles; later 3D: boxes, spheres, planes, prisms).
+- Scene View: drag handles on the collider outline (Unity-style), not only Inspector.
+- Step offset / curb assistance (script example and/or optional component) so a
+  slightly wider ledge does not fully block sliding along a wall.
+- Editor (carried): Assets Ctrl+wheel icon size; folder icons in the tree.
+
+### M2.5 — Export plain source (build without the editor)  ✅ (2026-12-09; Omar Programmer's Notepad build)
+**Result:** `gbe export` / File → Export Source…; unit + pipeline export ROM PASS;
+Omar exported, built with Programmer's Notepad, ROM worked.
+**Goal.** From a project, produce a **self-contained source folder** someone can zip
+and build with only **devkitARM** (no Qt editor, no `gbe` CLI, no engine git checkout).
+The exported tree is readable C++: `main.cpp`, `scripts/`, `generated/`, a local
+`runtime/` copy, Makefile, short README, and license notices.
+
+**Idea (beginner).** Playing a game in the editor always uses the engine on your PC
+(`../../runtime`). Export is “pack a lunchbox”: copy the recipes you wrote (`scripts/`),
+the oven’s output (`generated/`), and a slice of the kitchen (`runtime/`) into one
+folder so a friend with only the GBA compiler can run `make`.
+
+**Parts:**
+- *Core:* `exportSource(project, outDir)` — run generate → copy `main.cpp`, `Makefile`
+  (with `GBE_RUNTIME := runtime`), `scripts/`, `generated/`, used runtime modules’
+  sources + all `runtime/include/`, write `README.md` + `THIRD_PARTY_LICENSES.txt`.
+  Refuse to export into the project root or a non-empty dirty path (or require empty /
+  `--force`). Deterministic file set (sorted copy).
+- *CLI:* `gbe export <project> <folder>`.
+- *Editor (thin):* File → Export source… (pick folder); Console reports success/path.
+- *Makefile:* exported Makefile must not rely on `../../runtime` from the monorepo.
+- *Sample scripts:* ensure at least one sample’s scripts (e.g. `PlayerController`) ship
+  in the export and remain clearly “yours”; optional tiny `EXPORT.md` in samples
+  pointing at the command.
+- *Tests:* unit — export of `move_sprite` or `bump_walls` to a temp dir contains
+  expected paths and a Makefile with local runtime; integration — `make` in the
+  export dir (DEVKITARM set) produces a `.gba`; optional emulator smoke (same OAM
+  as in-repo build). Two exports of the same project → identical trees (or identical
+  file hashes).
+
+**Accept (draft):**
+1. `gbe export samples/move_sprite <tmp>` creates a buildable tree; no `.gbeproj`
+   required to build.
+2. From that folder, `make` with only DEVKITARM succeeds; ROM runs (emulator or
+   Omar Play of the exported ROM).
+3. `scripts/` in the export match the project (user-owned; not regenerated).
+4. README explains: need devkitPro, `make`, open the `.gba` in mGBA.
+5. Manual (Omar): Export from CLI or editor; build the folder; see the game in mGBA.
+
+**Not in M2.5:** SDK-referencing export (engine installed elsewhere) as a second mode
+(can add a flag later); ROM-only zip; stripping comments; publishing to itch.io;
+re-importing an export back into the editor.
+
 ## Phase 3 — Graphics and level tools ⬜
 Connected-region spritesheet detection with manual correction (grid unpack moved up
 to M2.2), pixel editor, palette editor, richer animation clips, tilesets, tilemaps,
 asset optimization.
+
+Split like Phase 2. Plan one milestone before starting it.
+- **M3.1** ⬜ first background tilemap in a scene (import tileset → paint a small map →
+  show behind sprites in Play);
+- **M3.2** ⬜ richer animation clips (fps / ping-pong as data, not only script loops);
+- **M3.3** ⬜ pixel / palette editors (or connected-region unpack) — order TBD with Omar.
+- Also candidate early: `GBE_PROPERTY` object links + sprite asset refs (Phase 2 leftover).
+
+### M3.1 — Background tilemap (first slice)  ⬜
+**Goal.** A scene can show a **tiled background** behind sprites: import a tileset
+image (or use a grid of 8×8 tiles), paint a small map in the editor (or author a
+simple map file), Play shows that BG in mGBA with sprites on top.
+
+**Idea (beginner).** Sprites are stickers; a tilemap is wallpaper made of repeating
+8×8 stamps. The GBA draws backgrounds from tile VRAM + a map of which stamp goes
+where. We fill that from the project instead of leaving a flat backdrop color only.
+
+**Parts (draft):** tileset asset + converter; map data on the scene (or `.tilemap`);
+lowering assigns BG VRAM; runtime loads BG; editor: pick tileset, paint or place a
+starter map; sample; tests. Exact BG layer / screenbase choices documented in the
+milestone plan before coding.
+
+**Not in M3.1:** affine BG, multiple layers, animated tiles, iso tilemaps (Phase 5),
+collision from tiles (can come right after).
 
 ## Phase 4 — Reusable authoring ⬜
 Prefabs (nested, variants, overrides), custom components, data assets, state machines, events.

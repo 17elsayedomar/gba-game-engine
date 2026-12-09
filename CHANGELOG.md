@@ -4,6 +4,18 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-09 — M2.5 done (Omar exported + Programmer's Notepad build)
+- `gbe export <project> <folder>` and File → Export Source… copy scripts, generated/,
+  a local `runtime/`, Makefile (`GBE_RUNTIME ?= runtime`), README, licenses.
+- Builds with only DEVKITARM (no editor / no monorepo). See `samples/EXPORT.md`.
+- Phase 2 (M2.1–M2.5) complete.
+
+### 2026-12-09 — M2.4 done (Omar verified Play + Inspector)
+- Runtime `gbe/collision.hpp`: `overlaps`, `push_out`, `resolve_solids` (exclusive edges).
+- `Object` collider fields; component `BoxCollider` in lowering/codegen/editor.
+- Loop: scripts → `resolve_solids` → `place_sprites`. Sample `samples/bump_walls`.
+- Inspector edits size/offset/solid/static; Scene View dashed collider outline.
+
 ### 2026-12-09 — M2.3 done (Omar verified Play)
 - Camera follow sample clarified: Landmark is a cyan square (not a second robot).
 

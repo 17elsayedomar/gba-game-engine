@@ -219,6 +219,44 @@ TEST_CASE("M2.1 CLI ops: new-script creates starter files and refuses to overwri
     CHECK(again.format().find("already exists") != std::string::npos);
 }
 
+TEST_CASE("M2.5 export: self-contained tree with local runtime and scripts") {
+    test::TempDir dir;
+    const fs::path project = dir.path() / "move_sprite";
+    test::copyProject(test::moveSampleDir(), project);
+    const fs::path out = dir.path() / "move_export";
+    Diagnostics diags;
+    REQUIRE_MESSAGE(codegen::exportSource(project, out, test::engineRuntime(), diags), diags.format());
+
+    for (const char* path : {"main.cpp", "Makefile", "README.md", "THIRD_PARTY_LICENSES.txt",
+                             "scripts/player_controller.hpp", "scripts/player_controller.cpp",
+                             "generated/gen_scene_main.cpp", "generated/gen_build.mk",
+                             "runtime/include/gbe/core.hpp", "runtime/include/gbe/collision.hpp",
+                             "runtime/src/core/core.cpp", "runtime/src/sprites/sprites.cpp"}) {
+        CHECK_MESSAGE(fs::is_regular_file(out / path), path);
+    }
+    CHECK_FALSE(fs::exists(out / "move_sprite.gbeproj"));
+    CHECK_FALSE(fs::exists(out / "scenes"));
+    CHECK_FALSE(fs::exists(out / "assets"));
+
+    const std::string makefile = test::read(out / "Makefile");
+    CHECK(makefile.find("GBE_RUNTIME ?= runtime") != std::string::npos);
+    CHECK(makefile.find("../../runtime") == std::string::npos);
+
+    const std::string script = test::read(out / "scripts" / "player_controller.cpp");
+    CHECK(script == test::read(test::moveSampleDir() / "scripts" / "player_controller.cpp"));
+
+    Diagnostics again;
+    CHECK_FALSE(codegen::exportSource(project, out, test::engineRuntime(), again));
+    CHECK(again.format().find("not an empty folder") != std::string::npos);
+
+    // Two fresh exports of the same project are byte-identical for key files.
+    const fs::path out2 = dir.path() / "move_export_b";
+    REQUIRE(codegen::exportSource(project, out2, test::engineRuntime(), diags));
+    CHECK(test::read(out / "generated" / "gen_scene_main.cpp") ==
+          test::read(out2 / "generated" / "gen_scene_main.cpp"));
+    CHECK(test::read(out / "Makefile") == test::read(out2 / "Makefile"));
+}
+
 TEST_CASE("M2.1 CLI ops: add-script attaches a Script component and generates") {
     test::TempDir dir;
     const fs::path project = dir.path() / "Game";

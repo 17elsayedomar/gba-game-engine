@@ -53,6 +53,19 @@ struct Object {
         if (frame_count > 0 && f >= frame_count) f = static_cast<u16>(frame_count - 1);
         return static_cast<u16>(first_tile + f * tiles_per_frame);
     }
+
+    // BoxCollider (M2.4). col_w/col_h of 0 means "no collider". The box is at
+    // world (x,y) plus col_ox/col_oy. solid boxes block each other in
+    // gbe::collision::resolve_solids; static ones never get pushed. Non-solid
+    // boxes are triggers (scripts call gbe::collision::overlaps).
+    u16 col_w = 0;
+    u16 col_h = 0;
+    s16 col_ox = 0;
+    s16 col_oy = 0;
+    bool col_solid = true;
+    bool col_static = false;
+
+    bool has_collider() const { return col_w > 0 && col_h > 0; }
 };
 
 }  // namespace gbe

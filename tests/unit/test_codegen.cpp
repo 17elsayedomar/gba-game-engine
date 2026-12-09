@@ -93,6 +93,23 @@ TEST_CASE("M2.3: golden files - scroll_camera generated/ is reproduced exactly")
     CHECK(scene.find("gbe::camera::reset()") != std::string::npos);
 }
 
+TEST_CASE("M2.4: golden files - bump_walls generated/ is reproduced exactly") {
+    test::TempDir dir;
+    auto generated = generateCopy(dir.path(), test::bumpSampleDir());
+    auto golden = test::readTree(test::bumpSampleDir() / "generated");
+    REQUIRE(generated.size() == golden.size());
+    for (const auto& [name, content] : golden) {
+        INFO("generated/", name, " differs from the checked-in golden file");
+        REQUIRE(generated.count(name));
+        CHECK(generated.at(name) == content);
+    }
+    const std::string& scene = generated.at("gen_scene_main.cpp");
+    CHECK(scene.find("gbe::collision::resolve_solids") != std::string::npos);
+    CHECK(scene.find(".col_w = 16,") != std::string::npos);
+    CHECK(scene.find(".col_static = true,") != std::string::npos);
+    CHECK(scene.find("PlayerController") != std::string::npos);
+}
+
 TEST_CASE("M1.2 acceptance 4: generating twice, in two different folders, gives identical files") {
     test::TempDir a, b;
     fs::path deeper = b.path() / "some other" / "place";

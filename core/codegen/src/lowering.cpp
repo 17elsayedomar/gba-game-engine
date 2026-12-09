@@ -41,6 +41,7 @@ struct CheckedObject {
     std::string spriteAsset;
     int priority = 1;
     int frame = 0;
+    std::optional<ColliderIR> collider;
     std::vector<ScriptUseIR> scripts;  // `script` = index into the scanned scripts
 };
 
@@ -133,6 +134,7 @@ public:
                                                     ") starts outside the 240x160 view (camera may still show it)");
                 }
             }
+            if (c.collider) o.collider = c.collider;
             out.objects.push_back(std::move(o));
         }
         out.scriptsUsed.assign(scriptsUsed.begin(), scriptsUsed.end());
@@ -248,14 +250,67 @@ private:
                         out.priority = *priority;
                     }
                 }
+            } else if (c.type == "BoxCollider") {
+                checkFieldNames(c, {"offset", "size", "solid", "static"}, where);
+                ColliderIR col;
+                auto size = c.fields.find("size");
+                bool sizeOk = size != c.fields.end() && size->is_array() && size->size() == 2 &&
+                              (*size)[0].is_number_integer() && (*size)[1].is_number_integer();
+                if (!sizeOk) {
+                    error("\"size\" of " + where + " must be [width, height] in whole pixels");
+                } else {
+                    col.width = (*size)[0].get<int>();
+                    col.height = (*size)[1].get<int>();
+                    if (col.width <= 0 || col.height <= 0) {
+                        error("\"size\" of " + where + " must be positive (width and height > 0)");
+                    } else if (col.width > 32767 || col.height > 32767) {
+                        error("\"size\" of " + where + " is too large (max 32767 per side)");
+                    }
+                }
+                auto offset = c.fields.find("offset");
+                if (offset != c.fields.end()) {
+                    bool offOk = offset->is_array() && offset->size() == 2 && (*offset)[0].is_number_integer() &&
+                                 (*offset)[1].is_number_integer();
+                    if (!offOk) {
+                        error("\"offset\" of " + where + " must be [x, y] in whole pixels");
+                    } else {
+                        col.offsetX = (*offset)[0].get<int>();
+                        col.offsetY = (*offset)[1].get<int>();
+                        if (col.offsetX < -32768 || col.offsetX > 32767 || col.offsetY < -32768 ||
+                            col.offsetY > 32767) {
+                            error("\"offset\" of " + where + " must be in -32768..32767");
+                        }
+                    }
+                }
+                auto solid = c.fields.find("solid");
+                if (solid != c.fields.end()) {
+                    if (!solid->is_boolean()) {
+                        error("\"solid\" of " + where + " must be true or false");
+                    } else {
+                        col.solid = solid->get<bool>();
+                    }
+                }
+                auto isStatic = c.fields.find("static");
+                if (isStatic != c.fields.end()) {
+                    if (!isStatic->is_boolean()) {
+                        error("\"static\" of " + where + " must be true or false");
+                    } else {
+                        col.isStatic = isStatic->get<bool>();
+                    }
+                }
+                out.collider = col;
             } else {
                 error("unknown component type \"" + c.type + "\" on " + objectWhere +
-                      " (known so far: Transform, SpriteRenderer, Script)");
+                      " (known so far: Transform, SpriteRenderer, BoxCollider, Script)");
             }
         }
         if (out.spriteRenderer && !out.local) {
             error("SpriteRenderer of " + objectWhere + " needs a Transform on the same object");
             out.spriteRenderer = nullptr;
+        }
+        if (out.collider && !out.local) {
+            error("BoxCollider of " + objectWhere + " needs a Transform on the same object");
+            out.collider.reset();
         }
     }
 

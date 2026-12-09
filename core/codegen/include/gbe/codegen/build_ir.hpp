@@ -57,6 +57,16 @@ struct ScriptUseIR {
     std::vector<PropertyValueIR> values;  // every property, in the script's order
 };
 
+// BoxCollider baked onto an Object (M2.4). Absent means col_w/col_h stay 0.
+struct ColliderIR {
+    int width = 0;
+    int height = 0;
+    int offsetX = 0;
+    int offsetY = 0;
+    bool solid = true;
+    bool isStatic = false;
+};
+
 struct ObjectIR {
     std::string name;
     int index = 0;   // entry in the scene's objects[] table (= hierarchy order)
@@ -67,6 +77,7 @@ struct ObjectIR {
     std::optional<std::string> parentName;
     std::vector<int> ancestors;  // objects[] entries of the parent, grandparent, ...
     std::optional<SpriteIR> sprite;
+    std::optional<ColliderIR> collider;
     std::vector<ScriptUseIR> scripts;
 };
 
@@ -87,6 +98,12 @@ struct SceneIR {
     std::vector<int> scriptsUsed;            // BuildIR::scripts indexes used here, sorted
     bool usesSprites() const { return !placements.empty(); }
     bool usesScripts() const { return !scriptsUsed.empty(); }
+    bool usesColliders() const {
+        for (const ObjectIR& o : objects) {
+            if (o.collider) return true;
+        }
+        return false;
+    }
 };
 
 struct BuildIR {

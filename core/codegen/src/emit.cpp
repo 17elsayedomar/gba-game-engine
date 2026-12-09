@@ -192,6 +192,20 @@ std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
             parentNote = " Its Transform position is relative to its parent " + quoteName(*o.parentName) +
                          "; this is the resulting screen position.";
         }
+        std::string memberInits = spriteInit;
+        if (o.collider) {
+            const ColliderIR& col = *o.collider;
+            std::string colliderInit = renderBlock(
+                "codegen/scene_object_collider_init.tmpl",
+                {{"width", std::to_string(col.width)},
+                 {"height", std::to_string(col.height)},
+                 {"offset_x", std::to_string(col.offsetX)},
+                 {"offset_y", std::to_string(col.offsetY)},
+                 {"solid", col.solid ? "true" : "false"},
+                 {"is_static", col.isStatic ? "true" : "false"}});
+            if (!memberInits.empty() && memberInits.back() != '\n') memberInits.push_back('\n');
+            memberInits += colliderInit;
+        }
         blocks.push_back(renderBlock(
             "codegen/scene_object.tmpl",
             {{"rule", ruleComment("    ", "GameObject " + quoteName(o.name) + " (scene " + quoteName(scene.name) + ")")},
@@ -201,7 +215,7 @@ std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
              {"local_x", std::to_string(o.localX)},
              {"local_y", std::to_string(o.localY)},
              {"parent_note", parentNote},
-             {"sprite_init", spriteInit},
+             {"member_inits", memberInits},
              {"body", body}}));
     }
     return join(blocks, "\n");
@@ -259,7 +273,9 @@ std::string scriptIncludes(const BuildIR& ir, const SceneIR& scene) {
 }
 
 std::string updateBody(const SceneIR& scene) {
-    if (!scene.usesScripts()) return renderBlock("codegen/scene_update_static.tmpl", {});
+    if (!scene.usesScripts() && !scene.usesColliders()) {
+        return renderBlock("codegen/scene_update_static.tmpl", {});
+    }
     std::vector<std::string> calls;
     for (const ObjectIR& o : scene.objects) {
         for (const ScriptUseIR& use : o.scripts) {
@@ -267,8 +283,23 @@ std::string updateBody(const SceneIR& scene) {
                             quoteName(o.name));
         }
     }
+    // Physics after scripts, before place_sprites (ARCHITECTURE loop order).
+    std::string physics;
+    if (scene.usesColliders()) {
+        physics = "    // Solid BoxColliders: push movers out of static solids (AABB).\n"
+                  "    gbe::collision::resolve_solids(objects, " +
+                  std::to_string(scene.objects.size()) + ");";
+    }
+    if (!scene.usesScripts()) {
+        // Colliders without scripts still need resolve + place each frame.
+        return renderBlock("codegen/scene_update_scripts.tmpl",
+                           {{"calls", "    // No scripts in this scene."},
+                            {"physics", physics},
+                            {"place", scene.usesSprites() ? "    place_sprites();" : ""}});
+    }
     return renderBlock("codegen/scene_update_scripts.tmpl",
                        {{"calls", join(calls, "\n")},
+                        {"physics", physics},
                         {"place", scene.usesSprites() ? "    place_sprites();" : ""}});
 }
 

@@ -365,8 +365,17 @@ bool Document::addComponent(const std::string& objectId, const std::string& type
             return false;
         }
         component.fields = {{"frame", 0}, {"priority", 1}, {"sprite", spriteAsset}};
+    } else if (type == "BoxCollider") {
+        if (!findComponent(*object, "Transform")) {
+            diags.error(scene().path, "a BoxCollider needs a Transform on " + where + " (it says where the box is)");
+            return false;
+        }
+        // Default 16×16 matches a common GBA sprite size; solid mover (not static).
+        component.fields = {{"size", {16, 16}}, {"offset", {0, 0}}, {"solid", true}, {"static", false}};
     } else {
-        diags.error(scene().path, "unknown component type \"" + type + "\" (known so far: Transform, SpriteRenderer)");
+        diags.error(scene().path,
+                    "unknown component type \"" + type +
+                        "\" (known so far: Transform, SpriteRenderer, BoxCollider)");
         return false;
     }
     return edit("Add " + type + " to " + object->name, "", 0, [&](model::Scene& s) {
@@ -386,6 +395,11 @@ bool Document::removeComponent(const std::string& objectId, const std::string& c
     if (component->type == "Transform" && findComponent(*object, "SpriteRenderer")) {
         diags.error(scene().path, "remove the SpriteRenderer of \"" + object->name +
                                       "\" first: it needs the Transform to know where to draw");
+        return false;
+    }
+    if (component->type == "Transform" && findComponent(*object, "BoxCollider")) {
+        diags.error(scene().path, "remove the BoxCollider of \"" + object->name +
+                                      "\" first: it needs the Transform to know where the box is");
         return false;
     }
     return edit("Remove " + component->type + " from " + object->name, "", 0, [&](model::Scene& s) {
@@ -425,6 +439,31 @@ bool Document::setComponentField(const std::string& objectId, const std::string&
                                           std::to_string(frameCount) + (frameCount == 1 ? " frame" : " frames") +
                                           " (indexes 0-" + std::to_string(frameCount - 1) + ")");
             return false;
+        }
+    }
+    if (existing->type == "BoxCollider") {
+        const std::string where = "BoxCollider of \"" + object->name + "\"";
+        if (key == "size") {
+            if (!value.is_array() || value.size() != 2 || !value[0].is_number_integer() ||
+                !value[1].is_number_integer()) {
+                diags.error(scene().path, "\"size\" of " + where + " must be [width, height] in whole pixels");
+                return false;
+            }
+            if (value[0].get<int>() <= 0 || value[1].get<int>() <= 0) {
+                diags.error(scene().path, "\"size\" of " + where + " must be positive");
+                return false;
+            }
+        } else if (key == "offset") {
+            if (!value.is_array() || value.size() != 2 || !value[0].is_number_integer() ||
+                !value[1].is_number_integer()) {
+                diags.error(scene().path, "\"offset\" of " + where + " must be [x, y] in whole pixels");
+                return false;
+            }
+        } else if (key == "solid" || key == "static") {
+            if (!value.is_boolean()) {
+                diags.error(scene().path, "\"" + key + "\" of " + where + " must be true or false");
+                return false;
+            }
         }
     }
 

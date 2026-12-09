@@ -1,0 +1,44 @@
+# {{project_name}} (exported source)
+
+This folder is a **self-contained** GBA game source tree. You do **not** need the
+GBA Game Engine editor or the `gbe` tool to build it — only **devkitPro / devkitARM**.
+
+## Build
+
+1. Install [devkitPro](https://devkitpro.org/) with the GBA packages (sets
+   `DEVKITPRO` and `DEVKITARM`).
+2. Open a shell where those variables are set (on Windows: the MSYS2 shell that
+   comes with devkitPro).
+3. In this folder:
+
+```text
+make
+```
+
+That produces `{{target}}.gba`. Open it in [mGBA](https://mgba.io/) or flash it
+to a cartridge.
+
+```text
+make clean
+```
+
+removes `build/` and the ROM.
+
+## What's in here
+
+| Path | Who owns it |
+|---|---|
+| `main.cpp` | Your game loop (scaffolding; safe to edit) |
+| `scripts/` | Your gameplay scripts (never overwritten by the editor) |
+| `generated/` | Auto-written C++ from the last export — treat as read-only |
+| `runtime/` | A copy of the engine's GBA runtime used by this game |
+| `Makefile` | Build rules (`GBE_RUNTIME` points at the local `runtime/`) |
+
+There is no `.gbeproj` or `scenes/` here. To change levels or assets in the visual
+editor, open the original project and export again.
+
+## Licenses
+
+See `THIRD_PARTY_LICENSES.txt`. The `runtime/` copy is part of GBA Game Engine.
+Building uses the GPL-licensed **devkitARM** toolchain; that toolchain is not
+redistributed in this folder.

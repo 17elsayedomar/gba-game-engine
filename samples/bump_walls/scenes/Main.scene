@@ -1,0 +1,206 @@
+{
+  "backgroundColor": "#000000",
+  "format": "gbe.scene",
+  "formatVersion": 1,
+  "id": "scn_b000000000000001",
+  "name": "Main",
+  "objects": [
+    {
+      "components": [
+        {
+          "id": "cmp_b000000000000011",
+          "position": [40, 72],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_b000000000000012",
+          "priority": 1,
+          "sprite": "ast_b000000000000001",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_b000000000000013",
+          "offset": [0, 0],
+          "size": [16, 16],
+          "solid": true,
+          "static": false,
+          "type": "BoxCollider"
+        },
+        {
+          "id": "cmp_b000000000000014",
+          "properties": {},
+          "script": "PlayerController",
+          "type": "Script"
+        }
+      ],
+      "id": "obj_b000000000000001",
+      "name": "Player",
+      "parent": null
+    },
+    {
+      "components": [
+        {
+          "id": "cmp_b0000000000000a1",
+          "position": [100, 48],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_b0000000000000a2",
+          "priority": 1,
+          "sprite": "ast_b000000000000002",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_b0000000000000a3",
+          "offset": [0, 0],
+          "size": [16, 16],
+          "solid": true,
+          "static": true,
+          "type": "BoxCollider"
+        }
+      ],
+      "id": "obj_b00000000000000a",
+      "name": "WallA",
+      "parent": null
+    },
+    {
+      "components": [
+        {
+          "id": "cmp_b0000000000000b1",
+          "position": [100, 64],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_b0000000000000b2",
+          "priority": 1,
+          "sprite": "ast_b000000000000002",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_b0000000000000b3",
+          "offset": [0, 0],
+          "size": [16, 16],
+          "solid": true,
+          "static": true,
+          "type": "BoxCollider"
+        }
+      ],
+      "id": "obj_b00000000000000b",
+      "name": "WallB",
+      "parent": null
+    },
+    {
+      "components": [
+        {
+          "id": "cmp_b0000000000000c1",
+          "position": [100, 80],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_b0000000000000c2",
+          "priority": 1,
+          "sprite": "ast_b000000000000002",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_b0000000000000c3",
+          "offset": [0, 0],
+          "size": [16, 16],
+          "solid": true,
+          "static": true,
+          "type": "BoxCollider"
+        }
+      ],
+      "id": "obj_b00000000000000c",
+      "name": "WallC",
+      "parent": null
+    },
+    {
+      "components": [
+        {
+          "id": "cmp_b0000000000000d1",
+          "position": [48, 112],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_b0000000000000d2",
+          "priority": 1,
+          "sprite": "ast_b000000000000002",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_b0000000000000d3",
+          "offset": [0, 0],
+          "size": [16, 16],
+          "solid": true,
+          "static": true,
+          "type": "BoxCollider"
+        }
+      ],
+      "id": "obj_b00000000000000d",
+      "name": "WallD",
+      "parent": null
+    },
+    {
+      "components": [
+        {
+          "id": "cmp_b0000000000000e1",
+          "position": [64, 112],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_b0000000000000e2",
+          "priority": 1,
+          "sprite": "ast_b000000000000002",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_b0000000000000e3",
+          "offset": [0, 0],
+          "size": [16, 16],
+          "solid": true,
+          "static": true,
+          "type": "BoxCollider"
+        }
+      ],
+      "id": "obj_b00000000000000e",
+      "name": "WallE",
+      "parent": null
+    },
+    {
+      "components": [
+        {
+          "id": "cmp_b0000000000000f1",
+          "position": [80, 112],
+          "type": "Transform"
+        },
+        {
+          "frame": 0,
+          "id": "cmp_b0000000000000f2",
+          "priority": 1,
+          "sprite": "ast_b000000000000002",
+          "type": "SpriteRenderer"
+        },
+        {
+          "id": "cmp_b0000000000000f3",
+          "offset": [0, 0],
+          "size": [16, 16],
+          "solid": true,
+          "static": true,
+          "type": "BoxCollider"
+        }
+      ],
+      "id": "obj_b00000000000000f",
+      "name": "WallF",
+      "parent": null
+    }
+  ],
+  "profile": "tiled2d",
+  "videoMode": 0
+}

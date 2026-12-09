@@ -46,6 +46,7 @@ SAMPLE = os.path.join(REPO, "samples", "hello_sprite")
 MOVE_SAMPLE = os.path.join(REPO, "samples", "move_sprite")
 ANIM_SAMPLE = os.path.join(REPO, "samples", "anim_sprite")
 SCROLL_SAMPLE = os.path.join(REPO, "samples", "scroll_camera")
+BUMP_SAMPLE = os.path.join(REPO, "samples", "bump_walls")
 FRAME = 10
 EXPECTED_POSITION = (100, 60)
 
@@ -214,6 +215,76 @@ def case_scroll_camera(update, keep, log):
     log("ok   two runs give identical OAM (1 KiB)")
 
 
+def case_export_source(update, keep, log):
+    # Self-contained export of move_sprite: no monorepo runtime path; make works
+    # with only DEVKITARM; ROM OAM matches the in-repo sample after Right held.
+    export_dir = tempfile.mkdtemp(prefix="gbe_export_")
+    try:
+        run([GBE, "export", MOVE_SAMPLE, export_dir])
+        log("ok   gbe export samples/move_sprite -> temp folder")
+        makefile = open(os.path.join(export_dir, "Makefile"), encoding="utf-8").read()
+        if "GBE_RUNTIME ?= runtime" not in makefile:
+            raise Failure("exported Makefile does not use local runtime/")
+        if "../../runtime" in makefile:
+            raise Failure("exported Makefile still points at ../../runtime")
+        if not os.path.isfile(os.path.join(export_dir, "runtime", "include", "gbe", "core.hpp")):
+            raise Failure("exported runtime/include/gbe/core.hpp missing")
+        if not os.path.isfile(os.path.join(export_dir, "scripts", "player_controller.cpp")):
+            raise Failure("exported scripts/player_controller.cpp missing")
+
+        # Build with make only (no gbe) — the export already has generated/.
+        msys_dir = export_dir
+        if len(msys_dir) >= 2 and msys_dir[1] == ":":
+            msys_dir = "/" + msys_dir[0].lower() + msys_dir[2:].replace("\\", "/")
+        completed = subprocess.run(
+            [BASH, "-lc", f"cd '{msys_dir}' && make"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if completed.returncode != 0:
+            raise Failure(f"make in export folder failed:\n{completed.stdout}\n{completed.stderr}")
+        log("ok   make in export folder (DEVKITARM only)")
+
+        rom = os.path.join(export_dir, "move_sprite.gba")
+        elf = os.path.join(export_dir, "build", "move_sprite.elf")
+        if not os.path.isfile(rom):
+            raise Failure("exported make did not produce move_sprite.gba")
+        # Same schedule as case_move_sprite: Right on input calls 1-30.
+        right = [(1, 30, gba_probe.keyinput_with("Right"))]
+        position = gba_probe.sprite_position(gba_probe.run_and_dump(rom, elf, 40, right), 0)
+        if position != (145, 60):
+            raise Failure(f"exported ROM frame 40: OAM at {position}, expected (145, 60)")
+        log("ok   exported ROM: frame 40 OAM (145, 60) after Right — matches move_sprite")
+    finally:
+        if not keep:
+            shutil.rmtree(export_dir, ignore_errors=True)
+        else:
+            log(f"kept export folder: {export_dir}")
+
+
+def case_bump_walls(update, keep, log):
+    # Player at (40, 72) walks Right into a static wall column at x=100.
+    # Both are 16×16; exclusive edges stop the player at x=84. Wall OAM stays put.
+    run([GBE, "build", BUMP_SAMPLE])
+    log("ok   gbe build samples/bump_walls")
+    rom = os.path.join(BUMP_SAMPLE, "bump_walls.gba")
+    elf = os.path.join(BUMP_SAMPLE, "build", "bump_walls.elf")
+    right = [(1, 80, gba_probe.keyinput_with("Right"))]
+
+    oams = []
+    for attempt in (1, 2):
+        dump = gba_probe.run_and_dump(rom, elf, 50, right)
+        player = gba_probe.sprite_position(dump, 0)
+        wall = gba_probe.sprite_position(dump, 1)
+        if player != (84, 72):
+            raise Failure(f"run {attempt}, frame 50: Player OAM at {player}, expected (84, 72) (stopped by wall)")
+        if wall != (100, 48):
+            raise Failure(f"run {attempt}, frame 50: WallA OAM at {wall}, expected (100, 48) (static)")
+        oams.append(dump["oam"])
+    log("ok   frame 50: Player at (84, 72), WallA still at (100, 48)")
+    if oams[0] != oams[1]:
+        raise Failure("two bump_walls runs gave different OAM contents")
+    log("ok   two runs give identical OAM (1 KiB)")
+
+
 def case_anim_sprite(update, keep, log):
     # FrameCycle with hold=2 flips the 16x16 sheet (tile 0 <-> tile 4). Use the
     # input-breakpoint path (same as move_sprite) so timing matches the documented
@@ -262,7 +333,8 @@ def main():
     failed = 0
     cases = (("new_project", case_new_project), ("hello_sprite", case_hello_sprite),
              ("move_sprite", case_move_sprite), ("anim_sprite", case_anim_sprite),
-             ("scroll_camera", case_scroll_camera))
+             ("scroll_camera", case_scroll_camera), ("bump_walls", case_bump_walls),
+             ("export_source", case_export_source))
     for name, case in cases:
         print(f"--- {name}")
         try:

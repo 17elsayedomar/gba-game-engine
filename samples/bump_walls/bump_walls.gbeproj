@@ -1,0 +1,7 @@
+{
+  "format": "gbe.project",
+  "formatVersion": 1,
+  "name": "bump_walls",
+  "romTitle": "BUMP_WALLS",
+  "startScene": "scn_b000000000000001"
+}

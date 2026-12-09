@@ -14,6 +14,7 @@ fs::path sampleDir() { return sourceDir() / "samples" / "hello_sprite"; }
 fs::path moveSampleDir() { return sourceDir() / "samples" / "move_sprite"; }
 fs::path animSampleDir() { return sourceDir() / "samples" / "anim_sprite"; }
 fs::path scrollSampleDir() { return sourceDir() / "samples" / "scroll_camera"; }
+fs::path bumpSampleDir() { return sourceDir() / "samples" / "bump_walls"; }
 fs::path engineRuntime() { return sourceDir() / "runtime"; }
 
 TempDir::TempDir() {

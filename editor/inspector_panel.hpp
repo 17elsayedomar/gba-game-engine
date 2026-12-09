@@ -62,6 +62,12 @@ private:
     QComboBox* sprite_ = nullptr;
     QSpinBox* frame_ = nullptr;
     QSpinBox* priority_ = nullptr;
+    QSpinBox* colW_ = nullptr;
+    QSpinBox* colH_ = nullptr;
+    QSpinBox* colOx_ = nullptr;
+    QSpinBox* colOy_ = nullptr;
+    QCheckBox* colSolid_ = nullptr;
+    QCheckBox* colStatic_ = nullptr;
 
     // Value fields of Script components; kept up to date by updateValues().
     enum class ValueKind { Fixed, Int, Bool };

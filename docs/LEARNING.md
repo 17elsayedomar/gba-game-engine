@@ -444,3 +444,30 @@ underneath is the same as moving the camera the other way.
 
 **Where.** `runtime/include/gbe/camera.hpp`; generated `place_sprites` in
 `core/codegen/src/emit.cpp`.
+
+---
+
+## 8. Box collision (AABB)
+
+**Problem.** Moving sprites can walk straight through walls unless something stops them.
+
+**Idea.** Give objects an invisible **axis-aligned box** (AABB = rectangle with sides
+parallel to the screen). After scripts move things, the engine checks pairs of
+**solid** boxes. If they overlap, it pushes the moving one out along the shortest
+direction. Boxes marked **static** (walls) never move. Boxes with `solid = false` are
+**triggers**: they do not push, but a script can still ask `gbe::collision::overlaps(a, b)`.
+
+**Analogy.** Two sticky notes on a desk. If they cover the same spot, they collide.
+Touching only along an edge does not count (our edges are exclusive).
+
+**Tiny example.** Player box 16×16 at x=90; wall 16×16 at x=100 → overlap 6 px →
+player pushed to x=84. See `samples/bump_walls`.
+
+**In our engine.** Add Component → **BoxCollider**. Loop order: input → scripts →
+`resolve_solids` → place sprites. M2.4 uses each object's `x`/`y` as world (root
+objects; parented colliders come later).
+
+**Terms.** *AABB*, *solid*, *static*, *trigger*, *penetration*.
+
+**Where.** `runtime/include/gbe/collision.hpp`; `BoxCollider` in lowering + Inspector;
+generated `resolve_solids` call in `core/codegen/src/emit.cpp`.

@@ -9,6 +9,7 @@
 #include "gen_assets.hpp"
 
 #include "gbe/camera.hpp"
+#include "gbe/collision.hpp"
 #include "gbe/core.hpp"
 #include "gbe/object.hpp"
 #include "gbe/sprites.hpp"

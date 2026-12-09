@@ -197,6 +197,8 @@ void InspectorPanel::rebuild() {
     content_ = new QWidget;
     name_ = nullptr;
     x_ = y_ = frame_ = priority_ = nullptr;
+    colW_ = colH_ = colOx_ = colOy_ = nullptr;
+    colSolid_ = colStatic_ = nullptr;
     screenPos_ = nullptr;
     sprite_ = nullptr;
     scriptFields_.clear();
@@ -302,6 +304,55 @@ void InspectorPanel::rebuild() {
                 });
             });
             connect(priority_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
+        } else if (component.type == "BoxCollider") {
+            colW_ = makeSpin(1, 32767);
+            colH_ = makeSpin(1, 32767);
+            colOx_ = makeSpin(-32768, 32767);
+            colOy_ = makeSpin(-32768, 32767);
+            colW_->setToolTip("Width of the collision box in pixels");
+            colH_->setToolTip("Height of the collision box in pixels");
+            colOx_->setToolTip("Horizontal offset from the Transform position (pixels)");
+            colOy_->setToolTip("Vertical offset from the Transform position (pixels)");
+            colSolid_ = new QCheckBox("Blocks other solid colliders");
+            colStatic_ = new QCheckBox("Never pushed (walls, floors)");
+            form->addRow("Width", colW_);
+            form->addRow("Height", colH_);
+            form->addRow("Offset X", colOx_);
+            form->addRow("Offset Y", colOy_);
+            form->addRow(colSolid_);
+            form->addRow(colStatic_);
+            auto setSize = [this, objectId, componentId] {
+                const int s = session();
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "size",
+                                                 nlohmann::json::array({colW_->value(), colH_->value()}), s, diags);
+                });
+            };
+            auto setOffset = [this, objectId, componentId] {
+                const int s = session();
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "offset",
+                                                 nlohmann::json::array({colOx_->value(), colOy_->value()}), s, diags);
+                });
+            };
+            connect(colW_, &QSpinBox::valueChanged, this, setSize);
+            connect(colH_, &QSpinBox::valueChanged, this, setSize);
+            connect(colOx_, &QSpinBox::valueChanged, this, setOffset);
+            connect(colOy_, &QSpinBox::valueChanged, this, setOffset);
+            connect(colW_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
+            connect(colH_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
+            connect(colOx_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
+            connect(colOy_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
+            connect(colSolid_, &QCheckBox::toggled, this, [this, objectId, componentId](bool on) {
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "solid", on, 0, diags);
+                });
+            });
+            connect(colStatic_, &QCheckBox::toggled, this, [this, objectId, componentId](bool on) {
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "static", on, 0, diags);
+                });
+            });
         } else if (component.type == "Script") {
             addScriptFields(form, objectId, componentId, component.fields.value("script", std::string()));
         } else {
@@ -316,7 +367,7 @@ void InspectorPanel::rebuild() {
     add->setText("Add Component");
     add->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(add);
-    for (const char* type : {"Transform", "SpriteRenderer"}) {
+    for (const char* type : {"Transform", "SpriteRenderer", "BoxCollider"}) {
         menu->addAction(type, this, [this, objectId, type = std::string(type)] {
             const auto& assets = state_->document().project().assets;
             const std::string firstSprite = assets.empty() ? "" : assets.front().id;
@@ -384,6 +435,29 @@ void InspectorPanel::updateValues() {
         }
         auto priority = renderer->fields.find("priority");
         if (priority != renderer->fields.end() && priority->is_number_integer()) setIfDifferent(priority_, priority->get<int>());
+    }
+    if (const auto* collider = gbe::editor::findComponent(*object, "BoxCollider")) {
+        auto size = collider->fields.find("size");
+        if (size != collider->fields.end() && size->is_array() && size->size() == 2) {
+            if ((*size)[0].is_number_integer()) setIfDifferent(colW_, (*size)[0].get<int>());
+            if ((*size)[1].is_number_integer()) setIfDifferent(colH_, (*size)[1].get<int>());
+        }
+        auto offset = collider->fields.find("offset");
+        if (offset != collider->fields.end() && offset->is_array() && offset->size() == 2) {
+            if ((*offset)[0].is_number_integer()) setIfDifferent(colOx_, (*offset)[0].get<int>());
+            if ((*offset)[1].is_number_integer()) setIfDifferent(colOy_, (*offset)[1].get<int>());
+        }
+        if (colSolid_) {
+            QSignalBlocker block(colSolid_);
+            auto solid = collider->fields.find("solid");
+            colSolid_->setChecked(solid == collider->fields.end() || (solid->is_boolean() && solid->get<bool>()));
+        }
+        if (colStatic_) {
+            QSignalBlocker block(colStatic_);
+            auto isStatic = collider->fields.find("static");
+            colStatic_->setChecked(isStatic != collider->fields.end() && isStatic->is_boolean() &&
+                                   isStatic->get<bool>());
+        }
     }
     // Script values: show the stored value (or the default). A field the user is
     // typing in keeps its text until it is done.

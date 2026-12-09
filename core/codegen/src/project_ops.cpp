@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <sstream>
+#include <vector>
 
 #include "gbe/assets/png_write.hpp"
 #include "gbe/assets/sheet_unpack.hpp"
@@ -587,6 +589,160 @@ bool addScriptComponent(const fs::path& projectRoot, const std::string& objectNa
     matches[0]->components.push_back(
         {"Script", newId("cmp"), {{"properties", nlohmann::json::object()}, {"script", script}}});
     return write(project->root / scene.path, model::serializeScene(scene), diags, project->root);
+}
+
+namespace {
+
+// Copy every regular file under `from` into `to`, preserving relative paths.
+// Skips build artifacts. Returns false after reporting the first I/O error.
+bool copyTree(const fs::path& from, const fs::path& to, Diagnostics& diags, const fs::path& displayRoot) {
+    std::error_code ec;
+    if (!fs::exists(from, ec)) {
+        diags.error(relativeGenericPath(from, displayRoot), "not found");
+        return false;
+    }
+    std::vector<fs::path> files;
+    for (const fs::directory_entry& entry : fs::recursive_directory_iterator(from, ec)) {
+        if (ec) {
+            diags.error(relativeGenericPath(from, displayRoot), ec.message());
+            return false;
+        }
+        if (!entry.is_regular_file(ec)) continue;
+        const fs::path rel = fs::relative(entry.path(), from, ec);
+        if (ec) {
+            diags.error(entry.path().generic_string(), ec.message());
+            return false;
+        }
+        const std::string name = rel.generic_string();
+        if (name.find("build/") != std::string::npos || name.rfind("build/", 0) == 0) continue;
+        if (rel.extension() == ".o" || rel.extension() == ".d" || rel.extension() == ".gba" ||
+            rel.extension() == ".elf" || rel.extension() == ".map" || rel.extension() == ".sav") {
+            continue;
+        }
+        files.push_back(rel);
+    }
+    std::sort(files.begin(), files.end());
+    for (const fs::path& rel : files) {
+        const fs::path dest = to / rel;
+        fs::create_directories(dest.parent_path(), ec);
+        if (ec) {
+            diags.error(relativeGenericPath(dest, to), ec.message());
+            return false;
+        }
+        fs::copy_file(from / rel, dest, fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+            diags.error(relativeGenericPath(dest, to), "could not copy: " + ec.message());
+            return false;
+        }
+    }
+    return true;
+}
+
+// Point the Makefile at the exported local runtime/ folder.
+std::string makefileForExport(const std::string& makefile) {
+    std::istringstream in(makefile);
+    std::ostringstream out;
+    std::string line;
+    bool replaced = false;
+    while (std::getline(in, line)) {
+        if (!replaced && line.rfind("GBE_RUNTIME", 0) == 0) {
+            out << "GBE_RUNTIME ?= runtime\n";
+            replaced = true;
+        } else {
+            out << line << '\n';
+        }
+    }
+    if (!replaced) out << "GBE_RUNTIME ?= runtime\n";
+    return out.str();
+}
+
+bool directoryIsEmpty(const fs::path& folder, std::error_code& ec) {
+    if (!fs::exists(folder, ec)) return true;
+    if (!fs::is_directory(folder, ec)) return false;
+    return fs::directory_iterator(folder, ec) == fs::directory_iterator{};
+}
+
+}  // namespace
+
+bool exportSource(const fs::path& projectRootIn, const fs::path& outDirIn, const fs::path& engineRuntime,
+                  Diagnostics& diags) {
+    std::error_code ec;
+    const fs::path projectRoot = fs::absolute(projectRootIn, ec).lexically_normal();
+    const fs::path outDir = fs::absolute(outDirIn, ec).lexically_normal();
+    const std::string outDisplay = outDirIn.generic_string();
+
+    if (!fs::is_regular_file(engineRuntime / "include" / "gbe" / "core.hpp", ec)) {
+        diags.error(engineRuntime.generic_string(), "is not the engine's runtime folder (include/gbe/core.hpp missing)");
+        return false;
+    }
+
+    auto project = model::loadProject(projectRoot, diags);
+    if (!project) return false;
+
+    if (outDir == projectRoot || isInside(outDir, projectRoot)) {
+        diags.error(outDisplay, "export folder must not be inside the project (pick an empty folder elsewhere)");
+        return false;
+    }
+    if (fs::exists(outDir, ec) && !directoryIsEmpty(outDir, ec)) {
+        diags.error(outDisplay, "not an empty folder (export only writes into a new or empty directory)");
+        return false;
+    }
+    if (ec) {
+        diags.error(outDisplay, ec.message());
+        return false;
+    }
+
+    // Fresh generated/ in the project, then copy that snapshot.
+    if (!generateProject(projectRoot, diags)) return false;
+
+    fs::create_directories(outDir, ec);
+    if (ec) {
+        diags.error(outDisplay, "could not create the folder: " + ec.message());
+        return false;
+    }
+
+    for (const char* required : {"main.cpp", "Makefile"}) {
+        if (!fs::is_regular_file(projectRoot / required, ec)) {
+            diags.error(required, "missing from the project; cannot export");
+            return false;
+        }
+    }
+    if (!fs::is_directory(projectRoot / "generated", ec)) {
+        diags.error("generated/", "missing after generate; cannot export");
+        return false;
+    }
+
+    std::string makefileError;
+    auto makefileText = readFile(projectRoot / "Makefile", makefileError);
+    if (!makefileText) {
+        diags.error("Makefile", makefileError);
+        return false;
+    }
+    if (!write(outDir / "Makefile", makefileForExport(*makefileText), diags, outDir)) return false;
+
+    fs::copy_file(projectRoot / "main.cpp", outDir / "main.cpp", fs::copy_options::overwrite_existing, ec);
+    if (ec) {
+        diags.error("main.cpp", "could not copy: " + ec.message());
+        return false;
+    }
+
+    if (fs::is_directory(projectRoot / "scripts", ec)) {
+        if (!copyTree(projectRoot / "scripts", outDir / "scripts", diags, projectRoot)) return false;
+    } else {
+        fs::create_directories(outDir / "scripts", ec);
+    }
+    if (!copyTree(projectRoot / "generated", outDir / "generated", diags, projectRoot)) return false;
+    if (!copyTree(engineRuntime / "include", outDir / "runtime" / "include", diags, engineRuntime)) return false;
+    if (!copyTree(engineRuntime / "src", outDir / "runtime" / "src", diags, engineRuntime)) return false;
+
+    TemplateVars vars = {{"project_name", project->settings.name},
+                         {"target", toIdentifier(project->settings.name)}};
+    if (!write(outDir / "README.md", renderTemplate("scaffold/export_readme.tmpl", vars), diags, outDir)) return false;
+    if (!write(outDir / "THIRD_PARTY_LICENSES.txt", renderTemplate("scaffold/export_licenses.tmpl", vars), diags,
+               outDir)) {
+        return false;
+    }
+    return true;
 }
 
 }  // namespace gbe::codegen
