@@ -9,4 +9,4 @@ GBE_ROM_TITLE := ANIM_SPRITE
 
 # Engine runtime modules this game uses (folders in runtime/src/). Modules the
 # game does not use are not compiled at all.
-GBE_RUNTIME_MODULES := core input sprites
+GBE_RUNTIME_MODULES := core sprites

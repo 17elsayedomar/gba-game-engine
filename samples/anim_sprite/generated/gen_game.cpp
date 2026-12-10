@@ -8,14 +8,12 @@
 
 #include "gen_scene_main.hpp"
 
-#include "gbe/hw.hpp"
-#include "gbe/input.hpp"
 #include "gbe/sprites.hpp"
 
 namespace gen {
 
 void init() {
-    // Engine modules used by this game: input, sprites.
+    // Engine modules used by this game: sprites.
     gbe::sprites::init();
 
     // Start scene (project setting "startScene").
@@ -23,10 +21,6 @@ void init() {
 }
 
 void update() {
-    // Read the buttons once per frame, so every script sees the same buttons
-    // (gbe/input.hpp).
-    gbe::input::update(gbe::hw::keyinput());
-
     // The running scene "Main".
     scene_main::update();
 }

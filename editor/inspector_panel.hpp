@@ -68,6 +68,9 @@ private:
     QSpinBox* colOy_ = nullptr;
     QCheckBox* colSolid_ = nullptr;
     QCheckBox* colStatic_ = nullptr;
+    QSpinBox* animHold_ = nullptr;
+    QComboBox* animMode_ = nullptr;
+    QCheckBox* animPlaying_ = nullptr;
     QComboBox* sceneTilemap_ = nullptr;
 
     // Value fields of Script components; kept up to date by updateValues().

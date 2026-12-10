@@ -499,3 +499,27 @@ want something behind another sprite (not behind the wallpaper by accident).
 
 **Where.** `runtime/include/gbe/hw.hpp` (`kBg0cntPriority`); SpriteRenderer `priority`
 field; `runtime/include/gbe/sprites.hpp`.
+
+---
+
+## 10. SpriteAnimator (flip-book without a script loop)
+
+**Problem.** A sheet has several pictures, but making them play meant writing a script
+that counts frames and calls `set_frame` (like the old FrameCycle sample).
+
+**Idea.** Attach a **SpriteAnimator**: set how long each picture stays (**hold**),
+whether it **loops**, **ping-pongs**, or plays **once**, and whether it is **playing**.
+The engine advances the frame for you every update.
+
+**Analogy.** Winding a music-box drum instead of turning each peg by hand.
+
+**Tiny example.** Two-frame sheet, hold = 2 → show frame 0 for two game frames, then
+frame 1 for two, then back (loop). At ~60 Hz that is about 15 picture changes/sec.
+
+**In our engine.** Add Component → SpriteAnimator. Sample: `samples/anim_sprite`.
+Scripts can still set `self.frame` or clear `self.anim_playing` to pause.
+
+**Terms.** *Hold*, *ping-pong*, *clip*.
+
+**Where.** `runtime/include/gbe/animation.hpp`; Object `anim_*` fields; codegen emits
+`advance_all` when any object has the component.

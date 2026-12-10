@@ -44,6 +44,7 @@ struct CheckedObject {
     int priority = 1;
     int frame = 0;
     std::optional<ColliderIR> collider;
+    std::optional<AnimatorIR> animator;
     std::vector<ScriptUseIR> scripts;  // `script` = index into the scanned scripts
 };
 
@@ -156,6 +157,7 @@ public:
                 }
             }
             if (c.collider) o.collider = c.collider;
+            if (c.animator) o.animator = c.animator;
             out.objects.push_back(std::move(o));
         }
         out.scriptsUsed.assign(scriptsUsed.begin(), scriptsUsed.end());
@@ -320,9 +322,45 @@ private:
                     }
                 }
                 out.collider = col;
+            } else if (c.type == "SpriteAnimator") {
+                checkFieldNames(c, {"hold", "mode", "playing"}, where);
+                AnimatorIR anim;
+                if (auto hold = intField(c.fields, "hold", 4, where)) {
+                    if (*hold < 1 || *hold > 65535) {
+                        error("\"hold\" of " + where + " must be 1-65535 (game frames per picture)");
+                    } else {
+                        anim.hold = *hold;
+                    }
+                }
+                auto mode = c.fields.find("mode");
+                if (mode != c.fields.end()) {
+                    if (!mode->is_string()) {
+                        error("\"mode\" of " + where + " must be \"loop\", \"pingpong\", or \"once\"");
+                    } else {
+                        const std::string m = mode->get<std::string>();
+                        if (m == "loop") {
+                            anim.mode = 0;
+                        } else if (m == "pingpong") {
+                            anim.mode = 1;
+                        } else if (m == "once") {
+                            anim.mode = 2;
+                        } else {
+                            error("\"mode\" of " + where + " must be \"loop\", \"pingpong\", or \"once\"");
+                        }
+                    }
+                }
+                auto playing = c.fields.find("playing");
+                if (playing != c.fields.end()) {
+                    if (!playing->is_boolean()) {
+                        error("\"playing\" of " + where + " must be true or false");
+                    } else {
+                        anim.playing = playing->get<bool>();
+                    }
+                }
+                out.animator = anim;
             } else {
                 error("unknown component type \"" + c.type + "\" on " + objectWhere +
-                      " (known so far: Transform, SpriteRenderer, BoxCollider, Script)");
+                      " (known so far: Transform, SpriteRenderer, BoxCollider, SpriteAnimator, Script)");
             }
         }
         if (out.spriteRenderer && !out.local) {
@@ -332,6 +370,10 @@ private:
         if (out.collider && !out.local) {
             error("BoxCollider of " + objectWhere + " needs a Transform on the same object");
             out.collider.reset();
+        }
+        if (out.animator && !out.spriteRenderer) {
+            error("SpriteAnimator of " + objectWhere + " needs a SpriteRenderer on the same object");
+            out.animator.reset();
         }
     }
 

@@ -4,6 +4,13 @@ All meaningful changes are recorded here. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-09 — M3.2 SpriteAnimator done (Omar verified Play)
+- Component `SpriteAnimator`: hold, mode (`loop` / `pingpong` / `once`), playing.
+- Runtime `gbe/animation.hpp` advances frames each update; Inspector edits the fields.
+- `samples/anim_sprite` uses the component instead of the FrameCycle script loop.
+- Inspector: clearer Loop/Ping-pong tooltips; **Open script…** on Script components.
+- Omar verified Play.
+
 ### 2026-12-09 — M3.1 background tilemap done (Omar verified Play)
 - Runtime `gbe/bg.hpp`: load BG palette/tiles/map, `setup_bg0`; `VideoConfig::bg0`.
 - Host tilemap converter (PNG → unique 8×8 4bpp tiles + 32×32 map) + editor rasterize.

@@ -6,6 +6,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
@@ -21,6 +22,7 @@
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include "asset_drag.hpp"
@@ -203,6 +205,9 @@ void InspectorPanel::rebuild() {
     x_ = y_ = frame_ = priority_ = nullptr;
     colW_ = colH_ = colOx_ = colOy_ = nullptr;
     colSolid_ = colStatic_ = nullptr;
+    animHold_ = nullptr;
+    animMode_ = nullptr;
+    animPlaying_ = nullptr;
     sceneTilemap_ = nullptr;
     screenPos_ = nullptr;
     sprite_ = nullptr;
@@ -381,6 +386,41 @@ void InspectorPanel::rebuild() {
                     return doc.setComponentField(objectId, componentId, "static", on, 0, diags);
                 });
             });
+        } else if (component.type == "SpriteAnimator") {
+            animHold_ = makeSpin(1, 65535);
+            animHold_->setToolTip("Game frames to show each picture (4 ≈ 15 pictures/sec at 60 Hz)");
+            animMode_ = new QComboBox;
+            animMode_->addItem("Loop", QString("loop"));
+            animMode_->setItemData(0, "0→1→2→0→1→2… (jumps from last back to first)", Qt::ToolTipRole);
+            animMode_->addItem("Ping-pong", QString("pingpong"));
+            animMode_->setItemData(1, "0→1→2→1→0→1→2… (turns around at each end, no jump)", Qt::ToolTipRole);
+            animMode_->addItem("Once", QString("once"));
+            animMode_->setItemData(2, "0→1→2 then stop on the last picture", Qt::ToolTipRole);
+            animMode_->setToolTip(
+                "Loop: last jumps to first. Ping-pong: walks to the end then back. Once: plays then stops.");
+            animPlaying_ = new QCheckBox("Playing");
+            animPlaying_->setToolTip("Uncheck to freeze on the current frame (scripts can also set anim_playing)");
+            form->addRow("Hold", animHold_);
+            form->addRow("Mode", animMode_);
+            form->addRow(animPlaying_);
+            connect(animHold_, &QSpinBox::valueChanged, this, [this, objectId, componentId](int value) {
+                const int s = session();
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "hold", value, s, diags);
+                });
+            });
+            connect(animHold_, &QSpinBox::editingFinished, this, [this] { session_ = 0; });
+            connect(animMode_, &QComboBox::activated, this, [this, objectId, componentId](int index) {
+                const std::string mode = animMode_->itemData(index).toString().toStdString();
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "mode", mode, 0, diags);
+                });
+            });
+            connect(animPlaying_, &QCheckBox::toggled, this, [this, objectId, componentId](bool on) {
+                state_->apply([&](Document& doc, gbe::Diagnostics& diags) {
+                    return doc.setComponentField(objectId, componentId, "playing", on, 0, diags);
+                });
+            });
         } else if (component.type == "Script") {
             addScriptFields(form, objectId, componentId, component.fields.value("script", std::string()));
         } else {
@@ -395,7 +435,7 @@ void InspectorPanel::rebuild() {
     add->setText("Add Component");
     add->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(add);
-    for (const char* type : {"Transform", "SpriteRenderer", "BoxCollider"}) {
+    for (const char* type : {"Transform", "SpriteRenderer", "BoxCollider", "SpriteAnimator"}) {
         menu->addAction(type, this, [this, objectId, type = std::string(type)] {
             const auto& assets = state_->document().project().assets;
             const std::string firstSprite = assets.empty() ? "" : assets.front().id;
@@ -493,6 +533,24 @@ void InspectorPanel::updateValues() {
                                    isStatic->get<bool>());
         }
     }
+    if (const auto* animator = gbe::editor::findComponent(*object, "SpriteAnimator")) {
+        auto hold = animator->fields.find("hold");
+        if (hold != animator->fields.end() && hold->is_number_integer()) setIfDifferent(animHold_, hold->get<int>());
+        if (animMode_) {
+            QSignalBlocker block(animMode_);
+            std::string mode = "loop";
+            auto m = animator->fields.find("mode");
+            if (m != animator->fields.end() && m->is_string()) mode = m->get<std::string>();
+            const int index = animMode_->findData(QString::fromStdString(mode));
+            animMode_->setCurrentIndex(index >= 0 ? index : 0);
+        }
+        if (animPlaying_) {
+            QSignalBlocker block(animPlaying_);
+            auto playing = animator->fields.find("playing");
+            animPlaying_->setChecked(playing == animator->fields.end() ||
+                                     (playing->is_boolean() && playing->get<bool>()));
+        }
+    }
     // Script values: show the stored value (or the default). A field the user is
     // typing in keeps its text until it is done.
     for (const ScriptField& field : scriptFields_) {
@@ -540,6 +598,16 @@ void InspectorPanel::addScriptFields(QFormLayout* form, const std::string& objec
         form->addRow(missing);
         return;
     }
+    auto* openScript = new QPushButton("Open script…");
+    openScript->setToolTip(
+        "Open this script's .hpp in your default editor (same idea as double-clicking a Console error)");
+    const std::string headerRel = info->header;
+    connect(openScript, &QPushButton::clicked, this, [this, headerRel] {
+        if (!state_->hasDocument()) return;
+        const auto path = state_->document().root() / headerRel;
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QString::fromStdWString(path.wstring())));
+    });
+    form->addRow(openScript);
     for (const gbe::scripts::Property& prop : info->properties) {
         const std::string property = prop.name;
         auto setValue = [this, objectId, componentId, property](const std::string& text) {

@@ -388,10 +388,17 @@ bool Document::addComponent(const std::string& objectId, const std::string& type
         }
         // Default 16×16 matches a common GBA sprite size; solid mover (not static).
         component.fields = {{"size", {16, 16}}, {"offset", {0, 0}}, {"solid", true}, {"static", false}};
+    } else if (type == "SpriteAnimator") {
+        if (!findComponent(*object, "SpriteRenderer")) {
+            diags.error(scene().path,
+                        "a SpriteAnimator needs a SpriteRenderer on " + where + " (it flips the sheet)");
+            return false;
+        }
+        component.fields = {{"hold", 4}, {"mode", "loop"}, {"playing", true}};
     } else {
         diags.error(scene().path,
                     "unknown component type \"" + type +
-                        "\" (known so far: Transform, SpriteRenderer, BoxCollider)");
+                        "\" (known so far: Transform, SpriteRenderer, BoxCollider, SpriteAnimator)");
         return false;
     }
     return edit("Add " + type + " to " + object->name, "", 0, [&](model::Scene& s) {
@@ -492,6 +499,27 @@ bool Document::setComponentField(const std::string& objectId, const std::string&
         } else if (key == "solid" || key == "static") {
             if (!value.is_boolean()) {
                 diags.error(scene().path, "\"" + key + "\" of " + where + " must be true or false");
+                return false;
+            }
+        }
+    }
+    if (existing->type == "SpriteAnimator") {
+        const std::string where = "SpriteAnimator of \"" + object->name + "\"";
+        if (key == "hold") {
+            if (!value.is_number_integer() || value.get<int>() < 1 || value.get<int>() > 65535) {
+                diags.error(scene().path, "\"hold\" of " + where + " must be 1-65535 (game frames per picture)");
+                return false;
+            }
+        } else if (key == "mode") {
+            if (!value.is_string() ||
+                (value.get<std::string>() != "loop" && value.get<std::string>() != "pingpong" &&
+                 value.get<std::string>() != "once")) {
+                diags.error(scene().path, "\"mode\" of " + where + " must be \"loop\", \"pingpong\", or \"once\"");
+                return false;
+            }
+        } else if (key == "playing") {
+            if (!value.is_boolean()) {
+                diags.error(scene().path, "\"playing\" of " + where + " must be true or false");
                 return false;
             }
         }

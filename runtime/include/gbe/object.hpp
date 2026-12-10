@@ -66,6 +66,17 @@ struct Object {
     bool col_static = false;
 
     bool has_collider() const { return col_w > 0 && col_h > 0; }
+
+    // SpriteAnimator (M3.2). anim_hold of 0 means "no clip" (scripts may still
+    // call set_frame). hold = how many game frames to show one picture.
+    // anim_mode: 0 = loop, 1 = ping-pong, 2 = once (see gbe/animation.hpp).
+    u16 anim_hold = 0;
+    u8 anim_mode = 0;
+    u16 anim_tick = 0;
+    s8 anim_dir = 1;  // +1 forward / -1 back (ping-pong)
+    bool anim_playing = true;
+
+    bool has_animator() const { return anim_hold > 0; }
 };
 
 }  // namespace gbe

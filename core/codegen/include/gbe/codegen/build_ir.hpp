@@ -68,6 +68,13 @@ struct ColliderIR {
     bool isStatic = false;
 };
 
+// SpriteAnimator baked onto an Object (M3.2). Absent means anim_hold stays 0.
+struct AnimatorIR {
+    int hold = 4;     // game frames per picture (≥ 1)
+    int mode = 0;     // 0 loop, 1 ping-pong, 2 once (gbe::animation::Mode)
+    bool playing = true;
+};
+
 struct ObjectIR {
     std::string name;
     int index = 0;   // entry in the scene's objects[] table (= hierarchy order)
@@ -79,6 +86,7 @@ struct ObjectIR {
     std::vector<int> ancestors;  // objects[] entries of the parent, grandparent, ...
     std::optional<SpriteIR> sprite;
     std::optional<ColliderIR> collider;
+    std::optional<AnimatorIR> animator;
     std::vector<ScriptUseIR> scripts;
 };
 
@@ -111,6 +119,12 @@ struct SceneIR {
     bool usesColliders() const {
         for (const ObjectIR& o : objects) {
             if (o.collider) return true;
+        }
+        return false;
+    }
+    bool usesAnimators() const {
+        for (const ObjectIR& o : objects) {
+            if (o.animator) return true;
         }
         return false;
     }

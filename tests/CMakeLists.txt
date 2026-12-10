@@ -8,6 +8,7 @@ add_executable(gbe_tests
     unit/test_codegen.cpp
     unit/test_project_ops.cpp
     unit/test_editor.cpp
+    unit/test_animation.cpp
     unit/test_editor_scripts.cpp
     unit/test_build.cpp
     unit/test_runtime.cpp

@@ -74,7 +74,8 @@ TEST_CASE("M2.2 acceptance 5: golden files - anim_sprite generated/ is reproduce
     const std::string& scene = generated.at("gen_scene_main.cpp");
     CHECK(scene.find(".frame_count = 2,") != std::string::npos);
     CHECK(scene.find(".tiles_per_frame = 4,") != std::string::npos);
-    CHECK(scene.find("FrameCycle") != std::string::npos);
+    CHECK(scene.find("gbe::animation::advance_all") != std::string::npos);
+    CHECK(scene.find(".anim_hold = 2,") != std::string::npos);
 }
 
 TEST_CASE("M2.3: golden files - scroll_camera generated/ is reproduced exactly") {

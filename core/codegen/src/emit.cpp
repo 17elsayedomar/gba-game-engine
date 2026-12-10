@@ -206,6 +206,16 @@ std::string objectBlocks(const BuildIR& ir, const SceneIR& scene) {
             if (!memberInits.empty() && memberInits.back() != '\n') memberInits.push_back('\n');
             memberInits += colliderInit;
         }
+        if (o.animator) {
+            const AnimatorIR& anim = *o.animator;
+            std::string animatorInit = renderBlock(
+                "codegen/scene_object_animator_init.tmpl",
+                {{"hold", std::to_string(anim.hold)},
+                 {"mode", std::to_string(anim.mode)},
+                 {"playing", anim.playing ? "true" : "false"}});
+            if (!memberInits.empty() && memberInits.back() != '\n') memberInits.push_back('\n');
+            memberInits += animatorInit;
+        }
         blocks.push_back(renderBlock(
             "codegen/scene_object.tmpl",
             {{"rule", ruleComment("    ", "GameObject " + quoteName(o.name) + " (scene " + quoteName(scene.name) + ")")},
@@ -273,7 +283,7 @@ std::string scriptIncludes(const BuildIR& ir, const SceneIR& scene) {
 }
 
 std::string updateBody(const SceneIR& scene) {
-    if (!scene.usesScripts() && !scene.usesColliders()) {
+    if (!scene.usesScripts() && !scene.usesColliders() && !scene.usesAnimators()) {
         return renderBlock("codegen/scene_update_static.tmpl", {});
     }
     std::vector<std::string> calls;
@@ -283,6 +293,14 @@ std::string updateBody(const SceneIR& scene) {
                             quoteName(o.name));
         }
     }
+    // Clips after scripts (scripts may pause with anim_playing), before physics.
+    // Leading '\n' so unused scenes keep the same generated spacing.
+    std::string animation;
+    if (scene.usesAnimators()) {
+        animation = "\n    // SpriteAnimator clips: step sheet frames (hold / loop / ping-pong / once).\n"
+                    "    gbe::animation::advance_all(objects, " +
+                    std::to_string(scene.objects.size()) + ");";
+    }
     // Physics after scripts, before place_sprites (ARCHITECTURE loop order).
     std::string physics;
     if (scene.usesColliders()) {
@@ -290,17 +308,20 @@ std::string updateBody(const SceneIR& scene) {
                   "    gbe::collision::resolve_solids(objects, " +
                   std::to_string(scene.objects.size()) + ");";
     }
+    const std::string place = scene.usesSprites() ? "    place_sprites();" : "";
     if (!scene.usesScripts()) {
-        // Colliders without scripts still need resolve + place each frame.
+        // Animator and/or colliders without scripts still need a per-frame update.
         return renderBlock("codegen/scene_update_scripts.tmpl",
                            {{"calls", "    // No scripts in this scene."},
+                            {"animation", animation},
                             {"physics", physics},
-                            {"place", scene.usesSprites() ? "    place_sprites();" : ""}});
+                            {"place", place}});
     }
     return renderBlock("codegen/scene_update_scripts.tmpl",
                        {{"calls", join(calls, "\n")},
+                        {"animation", animation},
                         {"physics", physics},
-                        {"place", scene.usesSprites() ? "    place_sprites();" : ""}});
+                        {"place", place}});
 }
 
 GeneratedFile emitSceneHeader(const SceneIR& scene) {
@@ -388,6 +409,7 @@ GeneratedFile emitSceneSource(const BuildIR& ir, const SceneIR& scene) {
     // Omit .bg0 when false so scenes without a tilemap keep the same generated text.
     vars["bg0_field"] = scene.usesTilemap() ? ", .bg0 = true" : "";
     vars["bg_include"] = scene.usesTilemap() ? "#include \"gbe/bg.hpp\"\n" : "";
+    vars["animation_include"] = scene.usesAnimators() ? "#include \"gbe/animation.hpp\"\n" : "";
     return {name, renderTemplate("codegen/scene_cpp.tmpl", vars)};
 }
 

@@ -8,14 +8,12 @@
 
 #include "gen_assets.hpp"
 
+#include "gbe/animation.hpp"
 #include "gbe/camera.hpp"
 #include "gbe/collision.hpp"
 #include "gbe/core.hpp"
 #include "gbe/object.hpp"
 #include "gbe/sprites.hpp"
-
-// Scripts used in this scene (yours, in scripts/).
-#include "../scripts/frame_cycle.hpp"
 
 namespace gen::scene_main {
 
@@ -30,10 +28,6 @@ namespace {
 // Every GameObject of this scene while the game runs, in hierarchy order.
 // Scripts change these positions; the sprites follow them.
 gbe::Object objects[1];
-
-// Script "FrameCycle" on "Player" (scripts/frame_cycle.hpp). Every object gets
-// its own copy, with its own values.
-FrameCycle player_frame_cycle;
 
 // Puts every sprite on screen as world position minus gbe::camera (whole
 // pixels), and shows its current frame (self.frame / self.set_frame). A child's
@@ -71,6 +65,11 @@ void load() {
         .frame_count = 2,
         .first_tile = 0,
         .tiles_per_frame = 4,
+        .anim_hold = 2,
+        .anim_mode = 0,
+        .anim_tick = 0,
+        .anim_dir = 1,
+        .anim_playing = true,
     };
     // SpriteRenderer: shows sprite "walk" (16x16) with sprite entry 0, priority
     // 1. place_sprites() sets its position and frame.
@@ -81,9 +80,6 @@ void load() {
         .size = 1,
         .priority = 1,
     });
-    // Script "FrameCycle": its GBE_PROPERTY values, as set in the editor's
-    // Inspector.
-    player_frame_cycle.hold = 2;
 
     // Put the sprites at their objects' positions.
     place_sprites();
@@ -100,7 +96,9 @@ void load() {
 void update() {
     // The scripts, in hierarchy order. Each one gets its own object as `self`
     // and may move it.
-    player_frame_cycle.update(objects[0]);  // "Player"
+    // No scripts in this scene.
+    // SpriteAnimator clips: step sheet frames (hold / loop / ping-pong / once).
+    gbe::animation::advance_all(objects, 1);
     place_sprites();
 }
 

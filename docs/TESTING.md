@@ -280,6 +280,7 @@ the scene's backdrop.
 | 2026-12-09 | **M2.4** Play by hand (Omar): walls block; Inspector width edit bumps earlier | Works as described | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-12-09 | **M2.5** `gbe export` + make in export folder; ROM OAM matches move_sprite | `gbe_tests` 77/77; full pipeline incl. export_source PASS | **Automatically tested**, **Emulator verified** |
 | 2026-12-09 | **M3.1** tilemap editor + generate + `tile_bg` ROM; unit goldens | `gbe_tests` 80/80; editor screenshot shows checkerboard BG + robot; `make` builds `tile_bg.gba` | **Automatically tested**; editor UI **Manually tested** (assistant screenshot); Omar Play pending |
+| 2026-12-09 | **M3.2** Play by hand (Omar): anim_sprite SpriteAnimator flips sheet | Works as described | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-12-09 | **M3.1** Play by hand (Omar): checkerboard BG + robot; after priority fix both visible | Works as described | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-12-09 | **M2.5** by hand (Omar): export source, build in Programmer's Notepad, ROM runs | Works as described | **Manually tested**, **Emulator verified** (by eye) |
 | 2026-11-30 | Fresh `git clone` of commit `be83adf` into a temp folder: configure (with Qt path), clean Release build, `ctest` | `gbe.exe`, `gbe_editor.exe`, `gbe_tests.exe` built with no errors or warnings in 175 s (configure + build); `ctest` 2/2 pass | **Automatically tested** |

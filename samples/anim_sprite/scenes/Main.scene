@@ -20,12 +20,11 @@
           "type": "SpriteRenderer"
         },
         {
-          "id": "cmp_1111111111111103",
-          "properties": {
-            "hold": 2
-          },
-          "script": "FrameCycle",
-          "type": "Script"
+          "hold": 2,
+          "id": "cmp_1111111111111104",
+          "mode": "loop",
+          "playing": true,
+          "type": "SpriteAnimator"
         }
       ],
       "id": "obj_1111111111111100",

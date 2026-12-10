@@ -384,7 +384,7 @@ asset optimization.
 
 Split like Phase 2. Plan one milestone before starting it.
 - **M3.1** ✅ first background tilemap (PNG → tiles+map; editor + Play) — Omar verified 2026-12-09;
-- **M3.2** ⬜ richer animation clips (fps / ping-pong as data, not only script loops);
+- **M3.2** ✅ richer animation clips (SpriteAnimator hold/mode) — Omar verified 2026-12-09;
 - **M3.3** ⬜ pixel / palette editors (or connected-region unpack) — order TBD with Omar.
 - Also candidate early: `GBE_PROPERTY` object links + sprite asset refs (Phase 2 leftover).
 
@@ -424,7 +424,7 @@ where. We fill that from the project instead of leaving a flat backdrop color on
 camera on BG, iso tilemaps (Phase 5), collision from tiles.
 
 
-### M3.2 — Richer animation clips  ⬜
+### M3.2 — Richer animation clips  ✅
 **Goal.** Multi-frame sprites can play at a chosen speed and direction **without** a
 script loop calling `set_frame` every frame. Clip data (fps, ping-pong / loop) lives
 on the asset or a small component; the runtime advances the frame.

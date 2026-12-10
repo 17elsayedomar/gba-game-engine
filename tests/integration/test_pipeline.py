@@ -9,7 +9,7 @@ Case "hello_sprite": builds samples/hello_sprite with plain `make` (no gbe)
 Case "move_sprite": gbe build samples/move_sprite, then presses Right through
     GDB (see gba_probe.run_and_dump) and checks that the PlayerController script
     moved the robot exactly 1.5 px per frame, the same way in two runs.
-Case "anim_sprite": gbe build samples/anim_sprite; FrameCycle (hold=2) flips the
+Case "anim_sprite": gbe build samples/anim_sprite; SpriteAnimator (hold=2) flips the
     sheet; OAM tile index flips 0 <-> 4; two runs match.
 
 The emulator check reads OAM through GDB (sprite 0 must be at (100, 60)) and
@@ -286,7 +286,7 @@ def case_bump_walls(update, keep, log):
 
 
 def case_anim_sprite(update, keep, log):
-    # FrameCycle with hold=2 flips the 16x16 sheet (tile 0 <-> tile 4). Use the
+    # SpriteAnimator with hold=2 flips the 16x16 sheet (tile 0 <-> tile 4). Use the
     # input-breakpoint path (same as move_sprite) so timing matches the documented
     # "call k before frame k" probe; a plain wait_for_vblank break is not reliable
     # here for OAM contents.

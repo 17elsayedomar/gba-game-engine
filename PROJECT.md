@@ -31,8 +31,8 @@ headless CLI. See `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 | Item | Value |
 |---|---|
 | Phase | **Phase 2 complete** (M2.1–M2.5 ✅). **Phase 3** in progress |
-| Milestone | M3.2 ⬜ richer animation clips (next) |
-| State | M3.1 ✅ done (Omar Play: BG + robot). Next: M3.2 animation clips |
+| Milestone | M3.3 ⬜ pixel / palette editors (order TBD) |
+| State | M3.2 ✅ done (Omar Play). Next: pick M3.3 with Omar; backlog: open scripts from more panels |
 | Code written | Runtime (`runtime/`: `core`, `sprites`, `bg`); host libraries `core/` + `gbe` CLI (`cli/`) + Qt editor (`editor/`) + templates; tests (`tests/`); samples including `tile_bg`; throwaway editor prototypes (`prototypes/`) |
 | Git | `main` on GitHub `17elsayedomar/gba-game-engine`; author "Gamebot Advance"; pushes approved after each milestone. Repo-local `http.sslBackend=schannel` (Avast HTTPS scanning breaks Git's default certificate check) |
 
@@ -110,9 +110,9 @@ Prototypes (throwaway, for D-003), in `prototypes/`:
   full feature check **Implemented, untested** until Omar's checklist.
 
 ## Next tasks
-1. M3.2 richer animation clips (fps / ping-pong as data) — plan then implement.
-2. Later backlog: Assets Ctrl+wheel thumb size; folder icons; Phase 3 auto-unpack;
-   drop on Hierarchy; colliders in the viewport; map painter UI.
+1. Plan M3.3 with Omar (pixel/palette editors vs connected-region unpack).
+2. Backlog: open scripts from Assets/Hierarchy wherever scripts appear;
+   Assets Ctrl+wheel thumbs; folder icons; map painter; collider handles.
 
 ## Known limitations / risks (top items)
 
@@ -240,3 +240,8 @@ Omar hand-test of Play + Unpack still open. Details: `docs/TESTING.md`.
   `.gbeproj`. Unit tests 80/80; ROM builds; editor screenshot shows checkerboard + robot.
 - **2026-12-09 (later)** — Omar Play verified M3.1 (checkerboard + robot). Fixed BG0
   priority 3 so wallpaper sits behind sprites. M3.1 ✅. Moving to M3.2.
+- **2026-12-09 (M3.2)** — SpriteAnimator component + `gbe::animation::advance_all`;
+  `anim_sprite` uses hold=2 loop (no FrameCycle). Unit 84/80+; awaiting Omar Play.
+- **2026-12-09 (night)** — Omar verified M3.2 Play (SpriteAnimator). Clarified
+  loop vs ping-pong; Inspector Open script… on Script components. Timeline is
+  **not** M3.2 (ROADMAP). M3.2 ✅.
